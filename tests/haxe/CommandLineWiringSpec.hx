@@ -155,8 +155,12 @@ class CommandLineWiringSpec
     for (script in ['setup/unix.sh', 'setup/unix.ps1', 'setup/unix.bat', 'setup/windows.sh', 'setup/windows.ps1', 'setup/windows.bat'])
     {
       final setup = text(script);
-      contains(setup, 'haxelib install docopt-ng 0.9.1', '$script installs docopt-ng');
-      contains(setup, '--skip-dependencies', '$script skips utest, which only docopt-ng\'s own tests need');
+      contains(setup, 'haxelib install docopt-ng 0.9.1 --quiet', '$script installs docopt-ng and its declared dependencies');
+      absent(setup, 'haxelib install docopt-ng 0.9.1 --quiet --skip-dependencies', '$script must not leave docopt-ng dependencies unresolved');
+      contains(setup, 'haxelib git hxcpp https://github.com/FunkinCrew/hxcpp d5bda40ac13f2823fe1bdcb5476e0eb027f1e7e9 --quiet', '$script restores the hmm.json-pinned hxcpp checkout after hxp');
+      contains(setup, 'haxelib set hxcpp git', '$script selects the pinned hxcpp checkout after installing hxp');
+      check(setup.indexOf('haxelib install hxp') < setup.lastIndexOf('haxelib git hxcpp'), '$script reinstalls hxcpp after hxp can change it');
+      check(setup.lastIndexOf('haxelib git hxcpp') < setup.indexOf('haxelib set hxcpp git'), '$script selects hxcpp after restoring the pinned checkout');
     }
 
     final project = text('project.hxp');
@@ -168,7 +172,8 @@ class CommandLineWiringSpec
 
     final checks = text('.github/workflows/checks.yml');
     contains(checks, 'tests/haxe/run-command-line.sh', 'CI runs the launch options specs');
-    contains(checks, 'haxelib install docopt-ng', 'CI installs the parser the spec needs');
+    contains(checks, 'haxelib install docopt-ng 0.9.1 --quiet', 'CI installs the parser and its declared dependencies');
+    absent(checks, 'haxelib install docopt-ng 0.9.1 --quiet --skip-dependencies', 'CI must not leave the parser dependency unresolved');
   }
 
   /** The player-facing reference must list what the parser accepts. */

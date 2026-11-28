@@ -81,7 +81,7 @@ jobs:
         run: |
           mkdir -p "$HOME/haxelib"
           haxelib setup "$HOME/haxelib"
-          haxelib install docopt-ng 0.9.1 --quiet --skip-dependencies
+          haxelib install docopt-ng 0.9.1 --quiet
 
       - name: Command line launch options (docopt-ng)
         run: bash tests/haxe/run-command-line.sh

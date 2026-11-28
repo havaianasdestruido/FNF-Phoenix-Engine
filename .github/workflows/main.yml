@@ -106,11 +106,10 @@ env:
   # fingerprint changes, so a warm run reuses what the previous run saved.
   # Bump the version to invalidate every existing entry at once.
   CACHE_SCHEMA: v3
-  # Bumped independently from CACHE_SCHEMA: the restored v3 .haxelib snapshots
-  # on windows/android runners predate a working dependency set (a fresh
-  # install from hmm.json is green), so the stale haxelib caches are
-  # invalidated once here without forcing full hxcpp/Gradle rebuilds.
-  HAXELIB_CACHE_SCHEMA: v4
+  # Bumped independently from CACHE_SCHEMA. The v4 snapshots were incomplete
+  # (they lacked docopt-ng), so invalidate them and verify every manifest
+  # dependency before saving the next Haxelib cache.
+  HAXELIB_CACHE_SCHEMA: v5
 
 # Cancel previous runs for the same branch/PR concurrency:
 concurrency:
@@ -336,13 +335,28 @@ jobs:
             ${{ env.HAXELIB_CACHE_SCHEMA }}-haxelib-${{ matrix.setup }}-haxe-${{ env.HAXE_VERSION }}-
 
       # ==========================================
+      # Configure Haxelib
+      # ==========================================
+      # The repository selection is stored outside .haxelib, so it is not
+      # restored with the dependency cache. Reconfigure it on every runner
+      # before any cached dependency is used.
+      - name: Configure Haxelib (Android)
+        if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'android'
+        shell: bash
+        run: haxelib setup "$HAXELIB_PATH"
+
+      - name: Configure Haxelib (Windows)
+        if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'windows'
+        shell: cmd
+        run: haxelib setup "%HAXELIB_PATH%"
+
+      # ==========================================
       # Install Haxelib dependencies - Android
       # ==========================================
       - name: Install haxelib dependencies (Android)
         if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'android' && steps.haxelib-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          haxelib setup "$HAXELIB_PATH"
           chmod +x ./setup/unix.sh
           SKIP_SYSTEM_DEPENDENCIES=1 ./setup/unix.sh
 
@@ -352,9 +366,133 @@ jobs:
       - name: Install haxelib dependencies (Windows)
         if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'windows' && steps.haxelib-cache.outputs.cache-hit != 'true'
         shell: cmd
+        run: call setup\windows.bat
+
+      # Haxelib 4.2 clones only the repository's default branch before checking
+      # out a commit. The pinned hxcpp commit is not on that branch, and the
+      # overwrite prompt is not safe in CI, so fetch the exact SHA directly.
+      # This runs after dependency installation and on cache hits alike.
+      - name: Select pinned hxcpp dependency
+        if: steps.target-selection.outputs.enabled == 'true'
+        shell: pwsh
         run: |
-          haxelib setup "%HAXELIB_PATH%"
-          call setup\windows.bat
+          function Stop-WithAnnotation([string]$message) {
+            $message = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Pinned hxcpp dependency::$message"
+            exit 1
+          }
+
+          $manifest = Get-Content hmm.json -Raw | ConvertFrom-Json
+          $dependency = $manifest.dependencies | Where-Object { $_.name -eq 'hxcpp' } | Select-Object -First 1
+          if (-not $dependency) {
+            Stop-WithAnnotation 'hmm.json has no hxcpp dependency to install.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:HAXELIB_PATH)) {
+            Stop-WithAnnotation 'HAXELIB_PATH is not configured.'
+          }
+
+          $hxcppRoot = Join-Path $env:HAXELIB_PATH 'hxcpp'
+          $hxcppPath = Join-Path $hxcppRoot 'git'
+          New-Item -ItemType Directory -Path $hxcppRoot -Force | Out-Null
+
+          $repoOutput = & git -C $hxcppPath rev-parse --show-toplevel 2>&1
+          $hasHxcppRepo = $LASTEXITCODE -eq 0
+          if ($hasHxcppRepo) {
+            $trimChars = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+            $repoRoot = [System.IO.Path]::GetFullPath(($repoOutput | Select-Object -First 1).ToString().Trim()).TrimEnd($trimChars)
+            $expectedRepoRoot = [System.IO.Path]::GetFullPath($hxcppPath).TrimEnd($trimChars)
+            $hasHxcppRepo = $repoRoot -eq $expectedRepoRoot
+          }
+          if (-not $hasHxcppRepo) {
+            if (Test-Path -LiteralPath $hxcppPath) {
+              try {
+                Remove-Item -LiteralPath $hxcppPath -Recurse -Force
+              } catch {
+                Stop-WithAnnotation "Could not replace the existing hxcpp checkout at $hxcppPath ($($_.Exception.Message))"
+              }
+            }
+            $initOutput = & git init --quiet $hxcppPath 2>&1
+            if ($LASTEXITCODE -ne 0) {
+              $detail = ($initOutput | ForEach-Object { [string]$_ }) -join ' '
+              Stop-WithAnnotation "Could not initialize the hxcpp Git checkout: $detail"
+            }
+          }
+
+          $originOutput = & git -C $hxcppPath remote get-url origin 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            $remoteOutput = & git -C $hxcppPath remote set-url origin $dependency.url 2>&1
+          } else {
+            $remoteOutput = & git -C $hxcppPath remote add origin $dependency.url 2>&1
+          }
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($remoteOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not configure the pinned hxcpp Git remote: $detail"
+          }
+
+          $fetchOutput = & git -C $hxcppPath fetch --depth=1 origin $dependency.ref 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($fetchOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not fetch pinned hxcpp commit $($dependency.ref): $detail"
+          }
+          $checkoutOutput = & git -C $hxcppPath checkout --quiet --force --detach $dependency.ref 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($checkoutOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not check out pinned hxcpp commit $($dependency.ref): $detail"
+          }
+          $setOutput = & haxelib set hxcpp git 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($setOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not select the pinned hxcpp Git version: $detail"
+          }
+
+          $pathOutput = & haxelib path hxcpp 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($pathOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not resolve hxcpp after selecting Git: $detail"
+          }
+          $hxcppPath = [string]($pathOutput | Select-Object -First 1)
+          $hxcppPath = $hxcppPath.Trim()
+          if ([string]::IsNullOrWhiteSpace($hxcppPath)) {
+            Stop-WithAnnotation 'haxelib path hxcpp returned no library directory.'
+          }
+          $hxcppManifest = Join-Path $hxcppPath 'haxelib.json'
+          if (-not (Test-Path -LiteralPath $hxcppManifest -PathType Leaf)) {
+            Stop-WithAnnotation "The active hxcpp checkout is missing its manifest: $hxcppManifest"
+          }
+          try {
+            $null = Get-Content $hxcppManifest -Raw | ConvertFrom-Json
+          } catch {
+            Stop-WithAnnotation "The active hxcpp manifest cannot be parsed: $hxcppManifest ($($_.Exception.Message))"
+          }
+
+          $revisionOutput = & git -C $hxcppPath rev-parse HEAD 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            Stop-WithAnnotation "The active hxcpp path is not a Git checkout: $hxcppPath"
+          }
+          $revision = ($revisionOutput | Select-Object -First 1).ToString().Trim()
+          if ($revision -ne $dependency.ref) {
+            Stop-WithAnnotation "hxcpp is at $revision, but hmm.json pins $($dependency.ref)."
+          }
+          Write-Output "::notice title=Pinned hxcpp dependency::Using hmm.json commit $revision"
+
+      # Cache entries are immutable. Check the entire manifest after restoring
+      # or installing it, before the save step can publish an incomplete cache.
+      - name: Verify Haxelib dependencies
+        if: steps.target-selection.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $manifest = Get-Content hmm.json -Raw | ConvertFrom-Json
+          foreach ($dependency in $manifest.dependencies) {
+            $library = if ($dependency.name -eq 'hscript-improved') { 'hscript' } else { $dependency.name }
+            $output = & haxelib path $library 2>&1
+            if ($LASTEXITCODE -ne 0) {
+              $detail = ($output | ForEach-Object { "$_" }) -join ' '
+              $message = "Haxelib dependency '$library' (from hmm.json as '$($dependency.name)') is missing. $detail"
+              $message = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error title=Haxelib dependency verification::$message"
+              exit 1
+            }
+          }
 
       # ==========================================
       # Android configuration
@@ -509,8 +647,15 @@ jobs:
           if ($buildFlag -eq 'officialBuild') {
             $buildArgs += '-DHXCPP_OPTIMIZE_LINK'
           }
-          & haxelib @buildArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $buildLog = Join-Path $env:RUNNER_TEMP 'windows-build.log'
+          & haxelib @buildArgs 2>&1 | Tee-Object -FilePath $buildLog
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0) {
+            $detail = (Get-Content $buildLog -Tail 120) -join "`n"
+            $detail = $detail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows compile output::$detail"
+            exit $buildExitCode
+          }
 
       # ==========================================
       # Compile Android
@@ -533,7 +678,19 @@ jobs:
           if [ "${{ inputs.fullAssets }}" != "true" ]; then
             args+=("-DNO_BUILTIN_CONTENT")
           fi
-          haxelib run lime build android "${args[@]}"
+          build_log="$RUNNER_TEMP/android-build.log"
+          set +e
+          haxelib run lime build android "${args[@]}" 2>&1 | tee "$build_log"
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            detail=$(tail -n 120 "$build_log")
+            detail=${detail//%/%25}
+            detail=${detail//$'\r'/%0D}
+            detail=${detail//$'\n'/%0A}
+            printf '::error title=Android compile output::%s\n' "$detail"
+            exit "$build_status"
+          fi
 
       # ==========================================
       # Verify the actual merged Android manifest
