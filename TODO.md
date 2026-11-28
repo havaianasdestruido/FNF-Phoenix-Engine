@@ -2993,3 +2993,45 @@ Analysis of `Joalor64/Chocolate-Engine` against Phoenix Engine (`FNF-Phoenix-Eng
 
 - **[P2] Windows C++ system info externs (`cpp/CPPWindows.hx`).** `@:functionCode` externs for `getHWNDWindow()` and `getRAM()` (`GetPhysicallyInstalledSystemMemory`) on Windows C++ builds.
 - **[P3] Dual MP4 + WebM video support (`source/video/`).** Chocolate Engine bundles both `hxCodec` (`MP4Handler`, `MP4Sprite`) and `WebmHandler` (`VideoHandler`, `VideoSprite`, `FlxVideo`) for broader video format compatibility.
+
+---
+
+## 41. REPOSITORY REVIEW — CONCRETE RELIABILITY, SECURITY & DX WORK (2026-11-28)
+
+Prioritized from a static review of the current tree. These are implementation and test gaps, not completed work.
+
+### 41.1. Mod ZIP replacement must preserve the installed version on failure [P1]
+
+- **Files:** `source/mobile/files/ModZipInstaller.hx:253-270`; `tests/haxe/ModZipImportSpec.hx`
+- **Problem:** `importZip(..., replaceExisting = true)` deletes the existing target before the staged directory has been moved or copied into place. If rename and the fallback copy both fail, the exception path deletes the partial target, so the previously installed mod is lost too.
+- **Work:** Replace the target transactionally: retain/rename the old folder as a backup until the new install succeeds, restore it on any failure, and clean up the backup only after commit. Add a test that forces the install step to fail and verifies the original mod remains intact.
+
+### 41.2. Bound mod ZIP extraction memory for mobile devices [P1]
+
+- **Files:** `source/mobile/files/ModZipInstaller.hx` (`MAX_ARCHIVE_BYTES`, `MAX_ENTRY_BYTES`, `MAX_EXPANDED_BYTES`, `readEntries()`, `extractEntry()`)
+- **Problem:** The importer accepts a 512 MiB archive and up to 1 GiB of expanded data, while a compressed entry is inflated into an in-memory buffer before being written. The archive bytes, expanded buffers, and runtime overhead can exceed available memory on phones/tablets and terminate the app before the configured limits help.
+- **Work:** Use lower, platform-appropriate ceilings and/or stream extraction to disk while enforcing per-entry and aggregate expanded-byte limits on actual output. Test just-under/over-limit archives and confirm rejection cleans the staging folder without exhausting memory.
+
+### 41.3. Validate chart JSON before legacy conversion and gameplay [P1]
+
+- **Files:** `source/data/Song.hx:85-154`; `source/play/helpers/PlayStateChartLoader.hx:144-160`; `tests/haxe/ChartLoaderSpec.hx` or a new dependency-free chart-validation spec
+- **Problem:** Loading assumes that `notes`, sections, `sectionNotes`, and individual note arrays exist and have the expected shape. For example, legacy conversion reads `songJson.notes.length` and indexes `note[1]`/`note[2]`; gameplay later reads `section.sectionNotes.length` and `songNotes[1]`. Malformed or partial mod charts can therefore throw during load or play instead of producing a controlled chart error.
+- **Work:** Validate required fields and array lengths at the chart-load boundary; reject invalid charts with a diagnostic or safe dummy chart rather than letting later code index malformed data. Cover missing/null fields, short note arrays, and invalid BPMs with regression tests.
+
+### 41.4. Put the ZIP importer regression suite in required CI [P1]
+
+- **Files:** `.github/workflows/checks.yml`; `tests/haxe/run-mod-zip.sh`; `tests/haxe/ModZipImportSpec.hx`
+- **Problem:** A standalone regression runner already covers path policy and mod ZIP import behavior, but the `Checks` workflow does not call it. Regressions in traversal handling, extraction cleanup, and replacement behavior can merge without running this suite.
+- **Work:** Add `bash tests/haxe/run-mod-zip.sh` to the checks workflow. Extend the spec as importer fixes land, including failed replacement, decompression/size caps, and corrupted archive rejection.
+
+### 41.5. Verify ZIP entry CRCs before accepting imported content [P2]
+
+- **Files:** `source/mobile/files/ModZipInstaller.hx` (`readEntries()` and `extractEntry()`); `tests/haxe/ModZipImportSpec.hx`
+- **Problem:** The importer reads entry sizes and compression method but does not verify the central-directory CRC-32 against the extracted bytes. A damaged archive can pass extraction with corrupted assets, without the integrity failure a standard ZIP reader would report.
+- **Work:** Parse the entry CRC, verify it after decompression and before writing the destination file, and reject mismatches while cleaning the staging directory. Add a test with valid ZIP structure and deliberately corrupted payload/CRC.
+
+### 41.6. Replace contradictory legacy Linux build guidance [P2]
+
+- **Files:** `BUILDING.md:72-108`
+- **Problem:** The section labels its instructions as belonging to older `hxCodec` versions and says they may not be helpful, but then recommends VLC/hxCodec-related distro packages alongside the current setup flow. This leaves contributors unsure which dependencies and procedure apply to the current engine.
+- **Work:** Verify the current Linux dependencies against the setup scripts and CI, then document one tested install/build path by distro. Move any still-relevant legacy compatibility note into a clearly marked troubleshooting subsection and remove obsolete/conflicting commands.
