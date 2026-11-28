@@ -336,13 +336,28 @@ jobs:
             ${{ env.HAXELIB_CACHE_SCHEMA }}-haxelib-${{ matrix.setup }}-haxe-${{ env.HAXE_VERSION }}-
 
       # ==========================================
+      # Configure Haxelib
+      # ==========================================
+      # The repository selection is stored outside .haxelib, so it is not
+      # restored with the dependency cache. Reconfigure it on every runner
+      # before any cached dependency is used.
+      - name: Configure Haxelib (Android)
+        if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'android'
+        shell: bash
+        run: haxelib setup "$HAXELIB_PATH"
+
+      - name: Configure Haxelib (Windows)
+        if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'windows'
+        shell: cmd
+        run: haxelib setup "%HAXELIB_PATH%"
+
+      # ==========================================
       # Install Haxelib dependencies - Android
       # ==========================================
       - name: Install haxelib dependencies (Android)
         if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'android' && steps.haxelib-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          haxelib setup "$HAXELIB_PATH"
           chmod +x ./setup/unix.sh
           SKIP_SYSTEM_DEPENDENCIES=1 ./setup/unix.sh
 
@@ -352,9 +367,7 @@ jobs:
       - name: Install haxelib dependencies (Windows)
         if: steps.target-selection.outputs.enabled == 'true' && matrix.setup == 'windows' && steps.haxelib-cache.outputs.cache-hit != 'true'
         shell: cmd
-        run: |
-          haxelib setup "%HAXELIB_PATH%"
-          call setup\windows.bat
+        run: call setup\windows.bat
 
       # ==========================================
       # Android configuration

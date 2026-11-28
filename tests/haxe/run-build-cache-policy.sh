@@ -218,6 +218,30 @@ for name in "Install haxelib dependencies (Android)" "Install haxelib dependenci
     || fail "$name must run whenever the exact haxelib key misses"
 done
 
+# The cache stores the library contents, not haxelib's runner-local registry
+# setting. Re-select the restored repository on every enabled platform so
+# `haxelib run lime` can see dependencies after a cache hit.
+android_haxelib_config=$(step "Configure Haxelib (Android)")
+windows_haxelib_config=$(step "Configure Haxelib (Windows)")
+for name in "Configure Haxelib (Android)" "Configure Haxelib (Windows)"; do
+  have_step "$name"
+  body=$(step "$name")
+  step_if "$body" | grep -qF "steps.target-selection.outputs.enabled == 'true'" \
+    || fail "$name must be limited to enabled build targets"
+  step_if "$body" | grep -qF "steps.haxelib-cache.outputs.cache-hit" \
+    && fail "$name must also run when the exact cache hits"
+done
+grep -qF "matrix.setup == 'android'" <<<"$(step_if "$android_haxelib_config")" \
+  || fail "Android Haxelib setup must run for the Android target"
+grep -qF 'shell: bash' <<<"$android_haxelib_config" \
+  && grep -qF 'run: haxelib setup "$HAXELIB_PATH"' <<<"$android_haxelib_config" \
+  || fail "Android must configure Haxelib using HAXELIB_PATH"
+grep -qF "matrix.setup == 'windows'" <<<"$(step_if "$windows_haxelib_config")" \
+  || fail "Windows Haxelib setup must run for the Windows target"
+grep -qF 'shell: cmd' <<<"$windows_haxelib_config" \
+  && grep -qF 'run: haxelib setup "%HAXELIB_PATH%"' <<<"$windows_haxelib_config" \
+  || fail "Windows must configure Haxelib using HAXELIB_PATH"
+
 # ---------------------------------------------------------------------------
 # 5b. Gradle follows the same rule. setup-java's `cache: gradle` hashes a
 #     Gradle project that Lime only generates during the build, so it missed
