@@ -106,11 +106,10 @@ env:
   # fingerprint changes, so a warm run reuses what the previous run saved.
   # Bump the version to invalidate every existing entry at once.
   CACHE_SCHEMA: v3
-  # Bumped independently from CACHE_SCHEMA: the restored v3 .haxelib snapshots
-  # on windows/android runners predate a working dependency set (a fresh
-  # install from hmm.json is green), so the stale haxelib caches are
-  # invalidated once here without forcing full hxcpp/Gradle rebuilds.
-  HAXELIB_CACHE_SCHEMA: v4
+  # Bumped independently from CACHE_SCHEMA. The v4 snapshots were incomplete
+  # (they lacked docopt-ng), so invalidate them and verify every manifest
+  # dependency before saving the next Haxelib cache.
+  HAXELIB_CACHE_SCHEMA: v5
 
 # Cancel previous runs for the same branch/PR concurrency:
 concurrency:
@@ -369,6 +368,22 @@ jobs:
         shell: cmd
         run: call setup\windows.bat
 
+      # Cache entries are immutable. Check the entire manifest after restoring
+      # or installing it, before the save step can publish an incomplete cache.
+      - name: Verify Haxelib dependencies
+        if: steps.target-selection.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $manifest = Get-Content hmm.json -Raw | ConvertFrom-Json
+          foreach ($dependency in $manifest.dependencies) {
+            $library = if ($dependency.name -eq 'hscript-improved') { 'hscript' } else { $dependency.name }
+            $output = & haxelib path $library 2>&1
+            if ($LASTEXITCODE -ne 0) {
+              $detail = ($output | ForEach-Object { "$_" }) -join ' '
+              throw "Haxelib dependency '$library' (from hmm.json as '$($dependency.name)') is missing. $detail"
+            }
+          }
+
       # ==========================================
       # Android configuration
       # ==========================================
@@ -522,15 +537,8 @@ jobs:
           if ($buildFlag -eq 'officialBuild') {
             $buildArgs += '-DHXCPP_OPTIMIZE_LINK'
           }
-          $buildLog = Join-Path $env:RUNNER_TEMP 'windows-build.log'
-          & haxelib @buildArgs 2>&1 | Tee-Object -FilePath $buildLog
-          $buildExitCode = $LASTEXITCODE
-          if ($buildExitCode -ne 0) {
-            $detail = (Get-Content $buildLog -Tail 80) -join "`n"
-            $detail = $detail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-            Write-Output "::error title=Windows compile output::$detail"
-            exit $buildExitCode
-          }
+          & haxelib @buildArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # ==========================================
       # Compile Android
@@ -553,19 +561,7 @@ jobs:
           if [ "${{ inputs.fullAssets }}" != "true" ]; then
             args+=("-DNO_BUILTIN_CONTENT")
           fi
-          build_log="$RUNNER_TEMP/android-build.log"
-          set +e
-          haxelib run lime build android "${args[@]}" 2>&1 | tee "$build_log"
-          build_status=${PIPESTATUS[0]}
-          set -e
-          if [ "$build_status" -ne 0 ]; then
-            detail=$(tail -n 80 "$build_log")
-            detail=${detail//%/%25}
-            detail=${detail//$'\r'/%0D}
-            detail=${detail//$'\n'/%0A}
-            printf '::error title=Android compile output::%s\n' "$detail"
-            exit "$build_status"
-          fi
+          haxelib run lime build android "${args[@]}"
 
       # ==========================================
       # Verify the actual merged Android manifest

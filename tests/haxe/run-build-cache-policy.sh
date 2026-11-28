@@ -218,6 +218,23 @@ for name in "Install haxelib dependencies (Android)" "Install haxelib dependenci
     || fail "$name must run whenever the exact haxelib key misses"
 done
 
+# Immutable Haxelib snapshots must be validated before the cache save. A
+# partial install (for example, one missing docopt-ng) must never become an
+# exact hit that skips the dependency installer on every later build.
+have_step "Verify Haxelib dependencies"
+haxelib_verify=$(step "Verify Haxelib dependencies")
+step_if "$haxelib_verify" | grep -qF "steps.target-selection.outputs.enabled == 'true'" \
+  || fail "Haxelib dependency verification must run for every enabled target"
+grep -qF 'haxelib path' <<<"$haxelib_verify" \
+  || fail "Haxelib cache verification must resolve each library through haxelib"
+grep -qF 'hmm.json' <<<"$haxelib_verify" \
+  || fail "Haxelib cache verification must cover the dependency manifest"
+grep -qF "hscript-improved" <<<"$haxelib_verify" \
+  || fail "Haxelib cache verification must account for the hscript-improved alias"
+verify_line=$(grep -nFx "      - name: Verify Haxelib dependencies" "$workflow" | cut -d: -f1)
+save_line=$(grep -nFx "      - name: Save haxelib and hxcpp tools" "$workflow" | cut -d: -f1)
+[ "$verify_line" -lt "$save_line" ] || fail "Haxelib dependencies must be verified before saving the cache"
+
 # The cache stores the library contents, not haxelib's runner-local registry
 # setting. Re-select the restored repository on every enabled platform so
 # `haxelib run lime` can see dependencies after a cache hit.
