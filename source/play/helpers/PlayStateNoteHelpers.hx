@@ -42,12 +42,20 @@ class PlayStateNoteHelpers
 	 * cached comparator instead of allocating a closure like
 	 * `FlxTypedGroup.sort()` does.
 	 *
+	 * Uses `haxe.ds.ArraySort.sort` on Flash/AIR because AVM2's native `Array.sort`
+	 * is an unstable quicksort that swaps notes sharing the same `y` every frame.
+	 *
 	 * @param group `PlayState.notes` or `PlayState.sustainNotes`.
 	 */
 	public static function sortNoteGroup(group:FlxTypedGroup<Note>):Void
 	{
 		if (group == null || group.length <= 1) return;
-		group.members.sort(ClientPrefs.downScroll ? notesAscending : notesDescending);
+		final comparator:Note->Note->Int = ClientPrefs.downScroll ? notesAscending : notesDescending;
+		#if (flash || air)
+		haxe.ds.ArraySort.sort(group.members, comparator);
+		#else
+		group.members.sort(comparator);
+		#end
 	}
 
 	public static function addBehindGF(state:PlayState, obj:FlxObject)

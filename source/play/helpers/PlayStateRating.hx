@@ -266,7 +266,15 @@ class PlayStateRating
 				});
 			}
 			if (ClientPrefs.ratingPopups && !ClientPrefs.simplePopups)
+			{
+				#if (flash || air)
+				// Flash/AIR native Array.sort is unstable and shuffles equal-time
+				// rating + combo digit popups across frames.
+				haxe.ds.ArraySort.sort(state.popUpGroup.members, comparePopupTime);
+				#else
 				state.popUpGroup.members.sort(comparePopupTime);
+				#end
+			}
 		}
 	}
 

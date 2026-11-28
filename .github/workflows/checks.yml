@@ -71,6 +71,9 @@ jobs:
       - name: HTML5 web runtime regression checks
         run: bash tests/haxe/run-html5-web-runtime.sh
 
+      - name: Flash/AIR group draw order and stable sorting
+        run: bash tests/haxe/run-flash-group-draw-order.sh
+
       # Launch options (docs/CLI.md): the docopt-ng grammar, the legacy
       # spellings, the "an unusable argument must never stop the boot" rule, and
       # the wiring in Main / InitState / ClientPrefs / FrameProfiler / DeepLinks
