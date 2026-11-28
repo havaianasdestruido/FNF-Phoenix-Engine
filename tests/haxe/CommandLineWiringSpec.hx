@@ -155,8 +155,8 @@ class CommandLineWiringSpec
     for (script in ['setup/unix.sh', 'setup/unix.ps1', 'setup/unix.bat', 'setup/windows.sh', 'setup/windows.ps1', 'setup/windows.bat'])
     {
       final setup = text(script);
-      contains(setup, 'haxelib install docopt-ng 0.9.1', '$script installs docopt-ng');
-      contains(setup, '--skip-dependencies', '$script skips utest, which only docopt-ng\'s own tests need');
+      contains(setup, 'haxelib install docopt-ng 0.9.1 --quiet', '$script installs docopt-ng and its declared dependencies');
+      absent(setup, 'haxelib install docopt-ng 0.9.1 --quiet --skip-dependencies', '$script must not leave docopt-ng dependencies unresolved');
     }
 
     final project = text('project.hxp');
@@ -168,7 +168,8 @@ class CommandLineWiringSpec
 
     final checks = text('.github/workflows/checks.yml');
     contains(checks, 'tests/haxe/run-command-line.sh', 'CI runs the launch options specs');
-    contains(checks, 'haxelib install docopt-ng', 'CI installs the parser the spec needs');
+    contains(checks, 'haxelib install docopt-ng 0.9.1 --quiet', 'CI installs the parser and its declared dependencies');
+    absent(checks, 'haxelib install docopt-ng 0.9.1 --quiet --skip-dependencies', 'CI must not leave the parser dependency unresolved');
   }
 
   /** The player-facing reference must list what the parser accepts. */
