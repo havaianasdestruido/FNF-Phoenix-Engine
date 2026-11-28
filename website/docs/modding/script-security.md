@@ -71,6 +71,11 @@ The source scan is backed by runtime restrictions:
 Gameplay APIs such as hooks, state/property access, score functions, sprites, timers,
 tweens and sound are unchanged.
 
+![Mod information and enabled script security.](../../../res/img/mod_sec.png)
+
+*Mod Info for a mod with the sandbox on: the security line names the state and the
+TURN OFF button is the documented opt-out path.*
+
 ## Block report
 
 A blocked script writes messages both to the on-screen mod debug console and the process

@@ -8,6 +8,11 @@ description: LoadingState, PlayState and the pause, game over and results overla
 
 ## Loading screen
 
+![Song loading screen.](../../../res/img/loading.png)
+
+*The loading screen mid-song: `funkay` over the `0xFFCAFF4D` background, with the pink
+bar along the bottom.*
+
 `source/states/LoadingState.hx`, with the layout documented in
 [Loading Screen](https://github.com/havaianasdestruido/FNF-Phoenix-Engine/blob/main/docs/LOADING_SCREEN.md). A full-screen
 `0xFFCAFF4D` background, the `funkay` sprite centered at `0.8` scale, and the
@@ -21,6 +26,11 @@ without threads. A song can override the art with `images/loading/<song>.png`, f
 back to `funkay`, then `logoBumpin`.
 
 ## `PlayState` — the song
+
+![Gameplay with the note lanes and HUD.](../../../res/img/in_game.png)
+
+*A song in PlayState: opponent and player strums, health bar with icons, score line and
+time bar over Week 6's stage.*
 
 `source/play/PlayState.hx`. Two cameras matter: the gameplay camera that scrolls with
 the stage and characters, and `camHUD` where the strums, bars and text live.
@@ -55,6 +65,10 @@ sustain splashes, the lane underlay (`PlayStateLaneUnderlay`), the FPS counter a
 `debug.CommitWatermark` bottom-right, and `backend.SSPlugin`'s `F2` capture.
 
 ## `PauseSubState` — pause menu
+
+![Pause menu with the hold-to-exit action.](../../../res/img/hold_exit.png)
+
+*The pause list, with the hold-to-confirm prompt over the frozen playfield.*
 
 `source/states/substates/PauseSubState.hx` freezes the playfield and lists eight
 choices: Resume, Restart Song, Change Gameplay Settings, Change Difficulty, Toggle RAM

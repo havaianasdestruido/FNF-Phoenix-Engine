@@ -13,6 +13,10 @@ description: What Phoenix Engine is, how the codebase is laid out and where to s
 [JS Engine](https://github.com/JordanSantiagoYT/FNF-JS-Engine) (Jordan Santiago Engine),
 which is itself a performance-oriented fork of *Psych Engine*.
 
+![Main menu with Story Mode, Freeplay, Mods, Awards, and Credits.](../../res/img/story_mode.png)
+
+*The main menu, one of the captures in the [screenshot gallery](./screenshots/gallery.md).*
+
 Two goals drive every decision in the codebase:
 
 1. **Performance on weak devices** — fewer allocations per frame, cached atlases and
@@ -39,6 +43,7 @@ Two goals drive every decision in the codebase:
 | [Getting started](./getting-started/requirements.md) | install the toolchain, compile the game, understand the build flags |
 | [Architecture](./architecture/overview.md) | understand how the engine is wired together before changing it |
 | [Subsystems](./subsystems/playstate.md) | work on one specific area — gameplay, charts, shaders, editors, mobile |
+| [Screenshot gallery](./screenshots/gallery.md) | see what the engine actually looks like — menus, gameplay and every options screen |
 | [Modding](./modding/overview.md) | build a mod with Lua, Python or HScript without touching the engine |
 | [Contributing](./contributing/workflow.md) | send a pull request that gets merged |
 | [Code reference](./reference/index.md) | look up a class, field or method — generated from the Haxe sources |

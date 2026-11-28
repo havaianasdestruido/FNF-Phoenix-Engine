@@ -59,6 +59,11 @@ crashing: a message plus two callbacks, e.g. Freeplay with no weeks offers "open
 Editor" or "back to the Main Menu". It is distinct from the crash handler
 (`backend.CrashHandler`), which kills the process and writes a crash bundle.
 
+![Flash intensity and the reduced-motion rows in Accessibility.](../../../res/img/reduce_mot.png)
+
+*Accessibility → Reduced Motion: the setting that disables the flashing policy used by
+`FlashingState` and the title prompt.*
+
 :::note[Where to see the real thing]
 
 These five screens have no interactive state to inspect, which makes them the easiest to

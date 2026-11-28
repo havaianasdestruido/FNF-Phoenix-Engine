@@ -182,3 +182,96 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Screenshot strip: images come from the README, so the layout has to fit any
+   number of 16:9 captures per group without hardcoding a count. */
+.screens {
+  padding: 1rem 0 2rem;
+}
+
+.screensLead {
+  max-width: 44rem;
+  opacity: 0.85;
+}
+
+.screenGroup {
+  margin-top: 1.75rem;
+}
+
+.screenGroupTitle {
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+}
+
+.screenGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.screenItem {
+  margin: 0;
+}
+
+.screenLink {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.screenLink:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.screenImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+  background: var(--ifm-background-surface-color);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.screenLink:hover .screenImage {
+  border-color: var(--ifm-color-primary);
+  transform: translateY(-2px);
+}
+
+.screenCaption {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.screensMore {
+  margin-top: 1.5rem;
+  margin-bottom: 0;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+@media screen and (max-width: 996px) {
+  .screenGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .screenGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.screenGroupMore {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}

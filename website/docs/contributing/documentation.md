@@ -34,11 +34,14 @@ website/
 │   ├── subsystems/          hand-written
 │   ├── modding/             hand-written + 2 generated pages
 │   ├── contributing/        hand-written
+│   ├── screenshots/         hand-written pages + 1 GENERATED gallery page
 │   └── reference/           GENERATED — do not edit
 ├── scripts/
 │   ├── haxe-parser.mjs          minimal Haxe parser (no dependencies)
 │   ├── generate-api-docs.mjs    source/**.hx  → docs/reference/**
 │   ├── generate-script-api.mjs  psychlua/**   → the Lua/Python API pages
+│   ├── generate-screenshots.mjs README.md     → the gallery page + homepage manifest
+│   ├── screenshot-manifest.mjs  the README parser behind that generator
 │   └── check-doc-syntax.mjs     lint: admonitions and other silent render failures
 ├── src/                     theme customisation and the landing page
 ├── static/img/              logo and favicon
@@ -52,7 +55,8 @@ website/
 |---|---|---|
 | `npm run gen:api` | `source/**/*.hx` | `docs/reference/**` (one page per type, one index per package) |
 | `npm run gen:scripts` | `source/psychlua/**` | `docs/modding/lua-api-reference.md`, `docs/modding/python-api-reference.md` |
-| `npm run gen` | both | both |
+| `npm run gen:screens` | `README.md` | `docs/screenshots/gallery.md`, `src/data/screenshots.mjs` |
+| `npm run gen` | all three | all three |
 
 ### How the API generator works
 
@@ -82,6 +86,38 @@ description on the reference page. The same is true for `/** ... */` on Haxe typ
 fields.
 
 :::
+
+### How the screenshot generator works
+
+The game's screenshots are maintained in one place: the `## Screenshots` section of the
+repository `README.md`. It holds one `<details>` block per group, and each entry is an
+image line followed by an italic caption line:
+
+```markdown
+<details>
+<summary>Menus and gameplay</summary>
+
+![Freeplay song selection and search.](res/img/freeplay.png)
+
+*Freeplay song selection and search.*
+
+</details>
+```
+
+`scripts/generate-screenshots.mjs` parses that section and writes two git-ignored files:
+
+- `docs/screenshots/gallery.md` — the [Screenshot gallery](../screenshots/gallery.md)
+  page, one `##` section per README group, with the README's own captions;
+- `src/data/screenshots.mjs` — the manifest behind the homepage screenshot strip, with
+  every PNG imported from `res/img/` so webpack fingerprints the same files the README
+  shows. The site keeps no duplicate copy of any screenshot.
+
+The generator fails the build when an entry points at a missing PNG, repeats a file name,
+or has no caption, and `tests/screenshots.test.mjs` (run by `npm run test:seo`) checks the
+parser and the README itself. **Add a screenshot to the README — not to `website/`** — and
+the next build publishes it. Individual screen pages may also embed one of those README
+images with a relative path such as `../../../res/img/in_game.png`; use the README path so
+the file stays single-sourced.
 
 ## Adding a page
 
@@ -157,3 +193,4 @@ The site is served from `https://havaianasdestruido.github.io/FNF-Phoenix-Engine
 | A build flag | [Project configuration](../getting-started/project-configuration.md) |
 | A subsystem's behaviour | the matching page in `docs/subsystems/` |
 | A haxelib patch | [Haxelib patches](../architecture/haxelib-patches.md) and `BUILDING.md` |
+| A new screenshot | nothing but the `## Screenshots` section of `README.md` — regenerate |

@@ -11,6 +11,10 @@ ships for authoring.
 
 ## Safe mode (`RecoveryState`)
 
+![Safe Mode setting for startup mods.](../../../res/img/safe_mode.png)
+
+*Safe Mode in Options → Misc, the preference an unclean boot turns on by itself.*
+
 `source/states/RecoveryState.hx` is entered by `backend.RecoveryBoot` when the session log
 shows repeated unclean starts. It reads `Safe Mode: <n> unclean starts detected`, prints
 two lines of help, then four rows and a Start row — the same `60 / 105 / 200 + i * 70`
@@ -41,6 +45,11 @@ Two ways in: `phoenix://diagnostics` and Options → Misc. The page is read-only
 not touch prefs, so the report cannot rewrite the numbers it is showing.
 
 ## Input tester (`InputTestState`)
+
+![Input tester showing keyboard, gamepad, and touch input.](../../../res/img/gamepad.png)
+
+*The input tester's device panels and live timing readout, opened from
+`phoenix://input`.*
 
 `source/states/InputTestState.hx`, opened from `phoenix://input` or Options →
 Accessibility. The counting lives in `backend.InputTestLogic`, and the state is only a

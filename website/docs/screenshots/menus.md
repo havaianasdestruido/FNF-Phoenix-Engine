@@ -14,6 +14,11 @@ colour.
 
 ## Main menu
 
+![Main menu with Story Mode, Freeplay, Mods, Awards, and Credits.](../../../res/img/story_mode.png)
+
+*The main menu's option stack over the moving checkerboard, with the version label
+bottom-left.*
+
 `source/states/MainMenuState.hx`. Seven `menu_*` Sparrow atlases, each with `basic` and
 `white` animations, stacked from the top in `menuOptions` order and centered on X.
 
@@ -37,6 +42,10 @@ band, and the achievement popup camera (`camAchievement`) reserved above the men
 
 ## Story mode
 
+![Story Mode week selection.](../../../res/img/story.png)
+
+*A Story Mode week with its three characters, song list and difficulty arrows.*
+
 `source/states/StoryMenuState.hx` reads `assets/preload/data/weeksList.txt` through
 `backend.WeekData`. One row per unlocked week, each showing `storyName`, the week's song
 titles from `weekFile.songs`, and `weekCharacters` rendered as the three characters.
@@ -49,6 +58,10 @@ sets `PlayState.storyPlaylist`, `PlayState.isStoryMode = true` and the difficult
 then goes through `LoadingState`.
 
 ## Freeplay
+
+![Freeplay song selection and search.](../../../res/img/freeplay.png)
+
+*Freeplay's song list, with the search box top-right and the spinning record bottom-left.*
 
 `source/states/FreeplayState.hx`. The list is one `Alphabet` row per song at
 `contentLeft + 90`, starting at `y = 320` and 120px apart, with a `HealthIcon` per row
@@ -80,6 +93,10 @@ into `mods/`, and `backend.ModHealthReport` backs the health line for packs that
 parse.
 
 ## Awards and Statistics
+
+![Achievements and player stats screen.](../../../res/img/achiv.png)
+
+*The achievements grid with its details box, and the tab switch to the statistics shell.*
 
 Both tabs are owned by `source/states/AchievementsMenuState.hx` (`ACHIEVEMENTS_ALLOWED`)
 and `source/states/StatsState.hx`, sharing the same shell: a grid of achievement tiles

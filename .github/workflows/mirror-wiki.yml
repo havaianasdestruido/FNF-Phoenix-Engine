@@ -51,9 +51,20 @@ jobs:
           mkdir -p "$wiki_dir/Website-Docs"
           rsync -a --delete website/docs/ "$wiki_dir/Website-Docs/"
 
-          # The docs no longer ship screen captures. Drop any copies an older mirror
-          # left in the wiki, since it keeps files the rsync subtree does not cover.
-          rm -rf "$wiki_dir/Website-Docs/screens"
+          # The gallery page is generated from README.md and links the same res/img/
+          # PNGs the README shows. Wiki pages cannot reach the repository tree, so
+          # copy the images into the mirror and point the links at that copy. The
+          # hand-written intro page only shows a fenced markdown sample, so it is
+          # left untouched.
+          mkdir -p "$wiki_dir/Website-Docs/img/screenshots"
+          cp res/img/*.png "$wiki_dir/Website-Docs/img/screenshots/"
+          while IFS= read -r page; do
+            prefix=$(realpath --relative-to="$(dirname "$page")" "$wiki_dir/Website-Docs/img")
+            sed -i -E \
+              -e "s#\]\(\.\./\.\./\.\./res/img/#](${prefix}/screenshots/#g" \
+              -e "s#\]\(res/img/#](${prefix}/screenshots/#g" \
+              "$page"
+          done < <(find "$wiki_dir/Website-Docs" -name '*.md' ! -path '*/screenshots/intro.md')
 
           cd "$wiki_dir"
           git config user.name "github-actions[bot]"
