@@ -368,9 +368,9 @@ jobs:
         shell: cmd
         run: call setup\windows.bat
 
-      # The final `haxelib install hxp` can select registry hxcpp 4.3.2 over
-      # hmm.json's pinned Git checkout. Re-select and validate that exact
-      # checkout after both fresh installs and cache restores.
+      # The final `haxelib install hxp` can overwrite or select a different
+      # hxcpp Git version. Reinstall the exact hmm.json ref after all installs,
+      # then validate the checkout on cold and warm cache runs alike.
       - name: Select pinned hxcpp dependency
         if: steps.target-selection.outputs.enabled == 'true'
         shell: pwsh
@@ -381,6 +381,17 @@ jobs:
             exit 1
           }
 
+          $manifest = Get-Content hmm.json -Raw | ConvertFrom-Json
+          $dependency = $manifest.dependencies | Where-Object { $_.name -eq 'hxcpp' } | Select-Object -First 1
+          if (-not $dependency) {
+            Stop-WithAnnotation 'hmm.json has no hxcpp dependency to install.'
+          }
+
+          $installOutput = & haxelib git hxcpp $dependency.url $dependency.ref --quiet 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($installOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not restore the pinned hxcpp Git checkout: $detail"
+          }
           $setOutput = & haxelib set hxcpp git 2>&1
           if ($LASTEXITCODE -ne 0) {
             $detail = ($setOutput | ForEach-Object { [string]$_ }) -join ' '
@@ -407,11 +418,6 @@ jobs:
             Stop-WithAnnotation "The active hxcpp manifest cannot be parsed: $hxcppManifest ($($_.Exception.Message))"
           }
 
-          $manifest = Get-Content hmm.json -Raw | ConvertFrom-Json
-          $dependency = $manifest.dependencies | Where-Object { $_.name -eq 'hxcpp' } | Select-Object -First 1
-          if (-not $dependency) {
-            Stop-WithAnnotation 'hmm.json has no hxcpp dependency to verify.'
-          }
           $revisionOutput = & git -C $hxcppPath rev-parse HEAD 2>&1
           if ($LASTEXITCODE -ne 0) {
             Stop-WithAnnotation "The active hxcpp path is not a Git checkout: $hxcppPath"

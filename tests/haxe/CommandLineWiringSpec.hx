@@ -157,8 +157,10 @@ class CommandLineWiringSpec
       final setup = text(script);
       contains(setup, 'haxelib install docopt-ng 0.9.1 --quiet', '$script installs docopt-ng and its declared dependencies');
       absent(setup, 'haxelib install docopt-ng 0.9.1 --quiet --skip-dependencies', '$script must not leave docopt-ng dependencies unresolved');
-      contains(setup, 'haxelib set hxcpp git', '$script restores the pinned hxcpp after installing hxp');
-      check(setup.indexOf('haxelib install hxp') < setup.indexOf('haxelib set hxcpp git'), '$script selects hxcpp after hxp can change it');
+      contains(setup, 'haxelib git hxcpp https://github.com/FunkinCrew/hxcpp d5bda40ac13f2823fe1bdcb5476e0eb027f1e7e9 --quiet', '$script restores the hmm.json-pinned hxcpp checkout after hxp');
+      contains(setup, 'haxelib set hxcpp git', '$script selects the pinned hxcpp checkout after installing hxp');
+      check(setup.indexOf('haxelib install hxp') < setup.lastIndexOf('haxelib git hxcpp'), '$script reinstalls hxcpp after hxp can change it');
+      check(setup.lastIndexOf('haxelib git hxcpp') < setup.indexOf('haxelib set hxcpp git'), '$script selects hxcpp after restoring the pinned checkout');
     }
 
     final project = text('project.hxp');

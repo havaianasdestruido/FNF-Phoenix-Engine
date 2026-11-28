@@ -224,6 +224,8 @@ have_step "Select pinned hxcpp dependency"
 hxcpp_select=$(step "Select pinned hxcpp dependency")
 step_if "$hxcpp_select" | grep -qF "steps.target-selection.outputs.enabled == 'true'" \
   || fail "the pinned hxcpp checkout must be selected for every enabled target"
+grep -qF 'haxelib git hxcpp $dependency.url $dependency.ref --quiet' <<<"$hxcpp_select" \
+  || fail "CI must reinstall the exact hxcpp URL/ref from hmm.json"
 grep -qF 'haxelib set hxcpp git' <<<"$hxcpp_select" \
   || fail "CI must select the hmm.json hxcpp Git dependency after installation/cache restore"
 grep -qF 'haxelib.json' <<<"$hxcpp_select" \
