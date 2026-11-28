@@ -368,9 +368,10 @@ jobs:
         shell: cmd
         run: call setup\windows.bat
 
-      # The final `haxelib install hxp` can overwrite or select a different
-      # hxcpp Git version. Reinstall the exact hmm.json ref after all installs,
-      # then validate the checkout on cold and warm cache runs alike.
+      # Haxelib 4.2 clones only the repository's default branch before checking
+      # out a commit. The pinned hxcpp commit is not on that branch, and the
+      # overwrite prompt is not safe in CI, so fetch the exact SHA directly.
+      # This runs after dependency installation and on cache hits alike.
       - name: Select pinned hxcpp dependency
         if: steps.target-selection.outputs.enabled == 'true'
         shell: pwsh
@@ -386,11 +387,57 @@ jobs:
           if (-not $dependency) {
             Stop-WithAnnotation 'hmm.json has no hxcpp dependency to install.'
           }
+          if ([string]::IsNullOrWhiteSpace($env:HAXELIB_PATH)) {
+            Stop-WithAnnotation 'HAXELIB_PATH is not configured.'
+          }
 
-          $installOutput = & haxelib git hxcpp $dependency.url $dependency.ref --quiet 2>&1
+          $hxcppRoot = Join-Path $env:HAXELIB_PATH 'hxcpp'
+          $hxcppPath = Join-Path $hxcppRoot 'git'
+          New-Item -ItemType Directory -Path $hxcppRoot -Force | Out-Null
+
+          $repoOutput = & git -C $hxcppPath rev-parse --show-toplevel 2>&1
+          $hasHxcppRepo = $LASTEXITCODE -eq 0
+          if ($hasHxcppRepo) {
+            $trimChars = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+            $repoRoot = [System.IO.Path]::GetFullPath(($repoOutput | Select-Object -First 1).ToString().Trim()).TrimEnd($trimChars)
+            $expectedRepoRoot = [System.IO.Path]::GetFullPath($hxcppPath).TrimEnd($trimChars)
+            $hasHxcppRepo = $repoRoot -eq $expectedRepoRoot
+          }
+          if (-not $hasHxcppRepo) {
+            if (Test-Path -LiteralPath $hxcppPath) {
+              try {
+                Remove-Item -LiteralPath $hxcppPath -Recurse -Force
+              } catch {
+                Stop-WithAnnotation "Could not replace the existing hxcpp checkout at $hxcppPath ($($_.Exception.Message))"
+              }
+            }
+            $initOutput = & git init --quiet $hxcppPath 2>&1
+            if ($LASTEXITCODE -ne 0) {
+              $detail = ($initOutput | ForEach-Object { [string]$_ }) -join ' '
+              Stop-WithAnnotation "Could not initialize the hxcpp Git checkout: $detail"
+            }
+          }
+
+          $originOutput = & git -C $hxcppPath remote get-url origin 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            $remoteOutput = & git -C $hxcppPath remote set-url origin $dependency.url 2>&1
+          } else {
+            $remoteOutput = & git -C $hxcppPath remote add origin $dependency.url 2>&1
+          }
           if ($LASTEXITCODE -ne 0) {
-            $detail = ($installOutput | ForEach-Object { [string]$_ }) -join ' '
-            Stop-WithAnnotation "Could not restore the pinned hxcpp Git checkout: $detail"
+            $detail = ($remoteOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not configure the pinned hxcpp Git remote: $detail"
+          }
+
+          $fetchOutput = & git -C $hxcppPath fetch --depth=1 origin $dependency.ref 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($fetchOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not fetch pinned hxcpp commit $($dependency.ref): $detail"
+          }
+          $checkoutOutput = & git -C $hxcppPath checkout --quiet --force --detach $dependency.ref 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($checkoutOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not check out pinned hxcpp commit $($dependency.ref): $detail"
           }
           $setOutput = & haxelib set hxcpp git 2>&1
           if ($LASTEXITCODE -ne 0) {

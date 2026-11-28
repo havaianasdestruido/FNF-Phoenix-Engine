@@ -218,14 +218,23 @@ for name in "Install haxelib dependencies (Android)" "Install haxelib dependenci
     || fail "$name must run whenever the exact haxelib key misses"
 done
 
-# The hxp install can select its registry hxcpp version. CI must re-select
-# and verify the manifest-pinned Git checkout on both cold and warm caches.
+# Haxelib 4.2 only clones its default branch before checking out a SHA, while
+# the hxcpp pin lives outside that branch. Fetch the exact SHA directly and
+# register the checkout, avoiding both the missing-object failure and prompts.
 have_step "Select pinned hxcpp dependency"
 hxcpp_select=$(step "Select pinned hxcpp dependency")
 step_if "$hxcpp_select" | grep -qF "steps.target-selection.outputs.enabled == 'true'" \
   || fail "the pinned hxcpp checkout must be selected for every enabled target"
-grep -qF 'haxelib git hxcpp $dependency.url $dependency.ref --quiet' <<<"$hxcpp_select" \
-  || fail "CI must reinstall the exact hxcpp URL/ref from hmm.json"
+grep -qF 'git init --quiet $hxcppPath' <<<"$hxcpp_select" \
+  || fail "CI must initialize a fresh hxcpp checkout when the cache has no usable Git repository"
+grep -qF '$hasHxcppRepo = $repoRoot -eq $expectedRepoRoot' <<<"$hxcpp_select" \
+  || fail "CI must not mistake the workspace's parent Git repository for hxcpp's checkout"
+grep -qF 'git -C $hxcppPath fetch --depth=1 origin $dependency.ref' <<<"$hxcpp_select" \
+  || fail "CI must fetch the exact hmm.json hxcpp commit instead of assuming it is on the default branch"
+grep -qF 'git -C $hxcppPath checkout --quiet --force --detach $dependency.ref' <<<"$hxcpp_select" \
+  || fail "CI must check out the exact hmm.json hxcpp commit"
+! grep -qF '& haxelib git hxcpp' <<<"$hxcpp_select" \
+  || fail "CI must not use Haxelib 4.2's branch-only Git installer for the pinned SHA"
 grep -qF 'haxelib set hxcpp git' <<<"$hxcpp_select" \
   || fail "CI must select the hmm.json hxcpp Git dependency after installation/cache restore"
 grep -qF 'haxelib.json' <<<"$hxcpp_select" \
