@@ -3,7 +3,8 @@ name: Documentation
 # Builds the Docusaurus site in `website/` and publishes it to GitHub Pages.
 # The Haxe code reference and the Lua/Python API pages are regenerated from
 # `source/` during the build (see website/scripts/), so a doc comment change in
-# the engine is enough to update the published site.
+# the engine is enough to update the published site. The screenshot gallery is
+# generated from the README's screenshot section and its res/img/ files.
 
 on:
   push:
@@ -18,6 +19,7 @@ on:
       - "BUILDING.md"
       - "CODESTYLE.md"
       - "URI.MD"
+      - "res/img/**"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
@@ -26,6 +28,9 @@ on:
       - "project.hxp"
       - "hmm.json"
       - "setup/unix.sh"
+      # README.md and res/img/ feed the generated screenshot gallery.
+      - "README.md"
+      - "res/img/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 

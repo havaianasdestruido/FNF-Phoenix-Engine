@@ -58,3 +58,7 @@ website/docs/modding/python-api-reference.md
 # Bytecode caches from tools/check_dependencies.py and other maintenance tools.
 __pycache__/
 *.pyc
+
+# Generated from README.md by scripts/generate-screenshots.mjs — never committed.
+website/src/data/screenshots.mjs
+website/docs/screenshots/gallery.md

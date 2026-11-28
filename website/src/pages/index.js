@@ -8,6 +8,8 @@ import Heading from '@theme/Heading';
 import FaqAnswer from '../components/FaqAnswer';
 import {engine, platformGroups, createEngineStructuredData} from '../data/engine.mjs';
 import {homepageFaqEntries} from '../data/faq.mjs';
+// Generated from the "## Screenshots" section of README.md (npm run gen:screens).
+import {screenshotGroups, screenshotCount, screenshotsPage} from '../data/screenshots.mjs';
 import styles from './index.module.css';
 
 const sections = [
@@ -118,6 +120,65 @@ function EnginePlatforms() {
   );
 }
 
+/**
+ * Screenshots are lazy-loaded, but the homepage only previews the first few of
+ * each README group so the landing page stays light: the gallery page links from
+ * the start of every group and carries the full set.
+ */
+const PREVIEW_PER_GROUP = 3;
+
+function HomepageScreens() {
+  return (
+    <section id="screens" className={styles.screens} aria-labelledby="screens-heading">
+      <div className="container">
+        <Heading as="h2" id="screens-heading">
+          Screenshots
+        </Heading>
+        <p className={styles.screensLead}>
+          Real captures of the running engine — menus, gameplay, options, performance
+          settings, input testing and mod security. Every screenshot here is also in the
+          repository README, which is where the gallery is generated from.
+        </p>
+        {screenshotGroups.map((group) => (
+          <div key={group.title} className={styles.screenGroup}>
+            <Heading as="h3" className={styles.screenGroupTitle}>
+              {group.title}
+            </Heading>
+            <ul className={styles.screenGrid}>
+              {group.images.slice(0, PREVIEW_PER_GROUP).map((shot) => (
+                <li key={shot.slug} className={styles.screenItem}>
+                  <Link to={screenshotsPage} className={styles.screenLink}>
+                    <img
+                      src={shot.image}
+                      alt={shot.alt}
+                      width={shot.width}
+                      height={shot.height}
+                      loading="lazy"
+                      className={styles.screenImage}
+                    />
+                    <span className={styles.screenCaption}>{shot.caption || shot.alt}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {group.images.length > PREVIEW_PER_GROUP && (
+              <p className={styles.screenGroupMore}>
+                {group.images.length - PREVIEW_PER_GROUP} more in{' '}
+                <Link to={screenshotsPage}>{group.title}</Link>.
+              </p>
+            )}
+          </div>
+        ))}
+        <p className={styles.screensMore}>
+          <Link to={screenshotsPage}>See all {screenshotCount} screenshots</Link>, or read
+          what each screen is and which state owns it in{' '}
+          <Link to="/docs/screenshots/intro">Screens and their pages</Link>.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function HomepageFaq() {
   return (
     <section className={styles.faq} aria-labelledby="faq">
@@ -175,6 +236,8 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        <HomepageScreens />
 
         <section className={styles.sections}>
           <div className="container">

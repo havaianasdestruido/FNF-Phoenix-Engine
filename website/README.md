@@ -15,6 +15,7 @@ npm run build      # production build into website/build (also runs docs and SEO
 npm run serve      # serve the production build
 npm run lint:docs  # check the markdown conventions the site needs to render
 npm run test:seo   # check the engine/platform and FAQ structured-data metadata
+npm run gen:screens # regenerate the screenshot gallery from README.md
 npm run gen:sitemap # turn the built sitemap.xml into the published sitemap.txt
 npm run stage:game # copy build/release/html5/bin into static/browser-game after a release HTML5 build
 ```
@@ -23,14 +24,15 @@ Node 20+ is required.
 
 ## What is generated
 
-Two parts of the site are produced from the Haxe sources and are **git-ignored** — never
+Three parts of the site are produced from their sources and are **git-ignored** — never
 edit them by hand:
 
 | Command | Reads | Writes |
 |---|---|---|
 | `npm run gen:api` | `source/**/*.hx` | `docs/reference/**` — one page per type, one index per package |
 | `npm run gen:scripts` | `source/psychlua/**` | `docs/modding/lua-api-reference.md`, `docs/modding/python-api-reference.md` |
-| `npm run gen` | both | both |
+| `npm run gen:screens` | `README.md` | `docs/screenshots/gallery.md`, `src/data/screenshots.mjs` |
+| `npm run gen` | all three | all three |
 
 `npm start` and `npm run build` run `npm run gen` first, so the reference is always in
 sync with the code. `npm run build` additionally runs `npm run lint:docs`, which rejects
@@ -39,6 +41,14 @@ markdown that builds fine but renders wrong — most often an admonition written
 
 To document something in the reference, write a `/** ... */` doc comment on the Haxe type
 or field, or a `//` comment directly above a `registerFunction(...)` call, and regenerate.
+
+The screenshots come from the repository README, so the site never carries its own copy of
+a capture: the `## Screenshots` section (one `<details>` block per group, one
+`![alt](res/img/file.png)` line with an italic caption line under it) is parsed into the
+[gallery page](./docs/screenshots/gallery.md) and the homepage strip, and every PNG is
+imported from `res/img/` so webpack ships exactly those files. Add a screenshot to the
+README and the next build publishes it; a missing file, a duplicate name or a missing
+caption fails the build. `tests/screenshots.test.mjs` covers the parser and the README.
 
 ## Engine and FAQ structured data
 
@@ -130,6 +140,7 @@ docs/
 ├── subsystems/        gameplay, charts, characters, shaders, options, editors, audio, mobile…
 ├── modding/           folder layout, Lua, Python, HScript, hooks, events/notetypes
 ├── contributing/      workflow, code style, CI, docs
+├── screenshots/        screen pages + gallery.md, GENERATED from README.md
 └── reference/         GENERATED
 scripts/
 ├── haxe-parser.mjs          dependency-free Haxe parser
@@ -142,10 +153,12 @@ src/
 ├── components/FaqAnswer/    renders inline FAQ links and code tokens
 ├── data/engine.mjs          shared engine metadata and platform targets
 ├── data/faq.mjs             shared Q&A copy and FAQPage @graph builder
+├── data/screenshots.mjs     GENERATED screenshot manifest from README.md
 └── pages/
     ├── index.js             homepage, visible platforms, FAQ preview and JSON-LD head tag
     └── faq.js               dedicated FAQ page, breadcrumbs and @graph JSON-LD head tag
 tests/
+├── screenshots.test.mjs      README screenshot parser and gallery regressions
 ├── structured-data.test.mjs  metadata regression tests
 ├── function-faq.test.mjs     generated Q&A tests
 └── sitemap.test.mjs          sitemap.txt conversion tests
