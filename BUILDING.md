@@ -137,6 +137,54 @@ where `<platform>` gets replaced with `windows`, `linux`, or `mac`
 
 ---
 
+### Flash audio conversion
+
+Flash needs Git, Haxe (CI uses 4.3.7), Neko, a configured Haxelib repository,
+and FFmpeg with the `libmp3lame` encoder. Install these system tools first and
+run `haxelib setup` if you have not configured Haxelib yet. The preparation
+script checks the tools, installs the project's pinned Flash Haxe libraries,
+verifies them, and creates MP3 copies of the Ogg assets. It requires internet
+access and changes the active versions of the installed Haxelibs; it does not
+install system packages or start the build.
+
+From the project root, run one of:
+
+```powershell
+# Windows PowerShell (uses Git for Windows' Bash, not WSL)
+.\setup\prepare-flash.ps1
+# If PowerShell's execution policy blocks it, use:
+.\setup\prepare-flash.bat
+```
+
+```bash
+# Linux or macOS; also works in Git Bash on Windows
+bash setup/prepare-flash.sh
+```
+
+The PowerShell script locates Git Bash from `git.exe` or common install paths;
+set `GIT_BASH` to its `bin/bash.exe` if it is installed elsewhere. In Bash,
+`--skip-libs` verifies the existing Haxelibs without reinstalling them, and
+`--skip-audio` skips FFmpeg and conversion. PowerShell and the batch wrapper
+accept `-SkipLibs` and `-SkipAudio` instead. Skipping audio only makes sense
+when MP3 assets are already prepared. To build afterwards, run
+`haxelib run lime build flash`.
+
+The converter runs several FFmpeg processes at once, defaulting to the CPU
+count capped at eight. To adjust the number or regenerate existing MP3s, use
+Git Bash on Windows or a Bash terminal on Linux/macOS:
+
+```bash
+JOBS=4 bash setup/convert-audio-for-flash.sh
+FORCE=1 JOBS=4 bash setup/convert-audio-for-flash.sh
+```
+
+Existing MP3s are skipped unless `FORCE=1`; generated files under `assets/` are
+build artifacts ignored by Git and must not be committed. MP3s in `mods/` are
+not ignored. The converter writes temporary files first, so failed
+conversions do not replace existing MP3s. If an older, sequential converter was
+interrupted, its last MP3 may be incomplete: remove that MP3 and rerun, or use
+`FORCE=1` to regenerate them all. Then run `haxelib run lime build flash`.
+
 ### Faster repeat builds
 
 **Native targets (especially Windows):** C++ `lime build` and `lime test`

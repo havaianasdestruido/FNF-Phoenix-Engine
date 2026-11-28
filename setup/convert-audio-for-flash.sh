@@ -6,13 +6,16 @@
 # so songs and sound effects actually play inside the SWF.
 #
 # Usage: setup/convert-audio-for-flash.sh [assets-root]
+# JOBS controls parallel conversions (default: CPU count, capped at 8).
+# BITRATE overrides the default 64k; FORCE=1 replaces existing MP3 files.
 #
 # The generated .mp3 files are build artefacts, not source: every one of them
 # has an .ogg sibling that stays the file of record, and `project.hxp` excludes
 # `*.mp3` from native builds (native prefers Vorbis). They are therefore NOT
 # committed - run this script before the first `lime build flash`, or let CI
 # run it, and regenerate them with `FORCE=1` after re-encoding the oggs.
-set -euo pipefail
+# Bash 3.2 (still shipped on macOS) treats empty arrays as unset under -u.
+set -eo pipefail
 
 ROOT="${1:-assets}"
 
@@ -51,16 +54,79 @@ if [ -z "$FFMPEG" ]; then
   exit 1
 fi
 
-echo "Using ffmpeg: $FFMPEG"
+if [ ! -d "$ROOT" ]; then
+  echo "Asset directory not found: $ROOT" >&2
+  exit 1
+fi
 
-find "$ROOT" -name '*.ogg' -print0 |
+# Git Bash exposes NUMBER_OF_PROCESSORS, Linux uses getconf, and macOS sysctl.
+if [ -z "${JOBS:-}" ]; then
+  JOBS="${NUMBER_OF_PROCESSORS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)}"
+  if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then JOBS=1; fi
+  if [ "$JOBS" -gt 8 ]; then JOBS=8; fi
+fi
+if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || [ "${#JOBS}" -gt 4 ]; then
+  echo "JOBS must be a positive integer (1-9999)." >&2
+  exit 1
+fi
+
+echo "Using ffmpeg: $FFMPEG (parallel conversions: $JOBS)"
+
+# Build the file list first so a failing find cannot silently produce success.
+filelist="$(mktemp)"
+pids=()
+cleanup() {
+  local pid
+  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+  rm -f "$filelist"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+find "$ROOT" -type f -name '*.ogg' -print0 > "$filelist"
+
+convert() (
+  local ogg="$1" mp3 tmp
+  mp3="${ogg%.ogg}.mp3"
+  # Write beside the destination and publish only complete files. The explicit
+  # output format is necessary because the temporary name does not end in mp3.
+  tmp="$(mktemp "${mp3}.tmp.XXXXXXXX")" || exit 1
+  trap 'rm -f "$tmp"' EXIT
+  echo "converting: $ogg"
+  if "$FFMPEG" -nostdin -hide_banner -loglevel error -y -threads 1 -i "$ogg" -codec:a libmp3lame -b:a "$BITRATE" -ar 44100 -threads 1 -f mp3 "$tmp"; then
+    mv -f "$tmp" "$mp3"
+  else
+    echo "Conversion failed: $ogg" >&2
+    exit 1
+  fi
+)
+
+failed=0
+started=0
+skipped=0
 while IFS= read -r -d '' ogg; do
   mp3="${ogg%.ogg}.mp3"
   if [ -f "$mp3" ] && [ "${FORCE:-0}" != "1" ]; then
+    skipped=$((skipped + 1))
     continue
   fi
-  echo "converting: $ogg"
-  "$FFMPEG" -nostdin -hide_banner -loglevel error -y -i "$ogg" -codec:a libmp3lame -b:a "$BITRATE" -ar 44100 "$mp3"
-done
+  convert "$ogg" &
+  pids+=("$!")
+  started=$((started + 1))
+  # Wait for the oldest job when full. Unlike wait -n, this also works with
+  # the older Bash shipped on macOS and still keeps a bounded worker pool.
+  if [ "${#pids[@]}" -ge "$JOBS" ]; then
+    if ! wait "${pids[0]}"; then failed=$((failed + 1)); fi
+    pids=("${pids[@]:1}")
+  fi
+done < "$filelist"
 
-echo "Done. $(find "$ROOT" -name '*.mp3' | wc -l) mp3 files present under $ROOT."
+for pid in "${pids[@]}"; do
+  if ! wait "$pid"; then failed=$((failed + 1)); fi
+done
+pids=()
+if [ "$failed" -ne 0 ]; then
+  echo "Failed: $failed of $started conversions; $skipped existing MP3s skipped." >&2
+  exit 1
+fi
+echo "Done. Converted $started files; skipped $skipped existing MP3s."
