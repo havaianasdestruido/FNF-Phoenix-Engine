@@ -10,15 +10,15 @@ description: Every folder in the repository and the package layout of source/.
 
 | Path | Contents |
 |---|---|
-| `source/` | all engine Haxe code — 284 modules in 36 packages |
-| `source/source-haxelib-patches/` | whole-file overrides of `flixel`, `openfl`, `funkin.vis` ([details](./haxelib-patches.md)) |
+| `source/` | all engine Haxe code — 559 modules in 44 packages (plus 29 modules under `source-haxelib-patches/`) |
+| `source/source-haxelib-patches/` | whole-file overrides of `flixel`, `openfl`, `lime`, `flxanimate`, `funkin.vis` ([details](./haxelib-patches.md)) |
 | `assets/` | asset libraries: `preload/`, `shared/`, `songs/`, `week*/`, `videos/`, `fonts/`, `embed/` |
-| `mods/` | user mods; ships with the `bf-clicker` Python example, the `phoenix-showcase` Lua feature tour and the Windows-only `win32modchart` GDI modchart test |
+| `mods/` | user mods; ships with the `bf-clicker` Python example, the `phoenix-showcase` Lua feature tour, the Windows-only `win32modchart` GDI modchart test, `transparency-test`, the `shaders` pack and the `psych-scripts` submodule |
 | `example_mods/` | `modTemplate.zip` and script templates |
-| `android/src/quack/fnf/phoenix/android/` | Java injected into Android builds (`PhoenixCore`, `PhoenixDisplay`, `PhoenixInput`, `PhoenixMedia`, `PhoenixMediaService`, `PhoenixStorage`) |
+| `source/android/src/quack/fnf/phoenix/android/` | Java injected into Android builds (`PhoenixCore`, `PhoenixDisplay`, `PhoenixInput`, `PhoenixMedia`, `PhoenixMediaService`, `PhoenixStorage`) |
 | `art/` | icons and developer build scripts |
 | `setup/` | haxelib bootstrap (`windows.bat`, `unix.sh`), MSVC fix, Android STL copy, URI registration |
-| `templates/` | Lime project templates (manifests, HTML shell, plists) |
+| `source/templates/` | Lime project templates (`MainActivity.java`, `AndroidManifest.xml`, iOS `Info.plist`) |
 | `tools/` | repository tooling |
 | `tests/` | test project |
 | `docs/` | legacy docs: `ANDROID_PLATFORM.md`, script templates, the old JS Engine PDF |
@@ -38,35 +38,54 @@ Documentation files at the root: `README.md` (features and the patch system),
 
 | Package | Modules | Role |
 |---|---|---|
-| *(root)* | 2 | `Main` (entry point), `import.hx` (implicit imports) |
-| `backend` | 25 | engine services — paths, prefs, conductor, controls, mods, state bases |
-| `backend.deeplink` | 2 | `phoenix://` URI parsing and routing |
-| `data` | 5 | `Song`, `Section`, `StageData`, `StageEditorCore`, `StageUndoStack` — the chart/stage data model |
-| `debug` | 2 (+1) | FPS counter, memory sampling (`debug.mem` has a C++ include) |
-| `editors` | 12 | chart, character, stage, dialogue, week, menu-character, note-splash editors and the Modchart Lab |
-| `editors.charting` | 7 | grid, sections, waveform, selection, save/load, events |
+| *(root)* | 4 | `Main` (entry point), `import.hx` (implicit imports), `Dialog`, `Windows` |
+| `android` | 1 (+14) | `PsychJNI` plus the `android.platform` JNI bridges; `android/src/` holds the Java |
+| `android.platform` | 14 | Android services — display, input, haptics, media, storage, lifecycle |
+| `backend` | 111 | engine services — paths, prefs, conductor, controls, mods, state bases |
+| `backend.deeplink` | 4 | `phoenix://` URI parsing and routing |
+| `backend.game` | 1 | `DoidoPreloader` |
+| `data` | 6 | `Song`, `Section`, `StageData`, `ExtraVocals`, `StageEditorCore`, `StageUndoStack` — the chart/stage data model |
+| `debug` | 7 | FPS counter, memory sampling, crash diagnostics |
+| `debug.mem` | 1 | memory sampling (has a C++ include) |
+| `debug.profiler` | 2 | hotspot and native frame profilers (native `build.xml`) |
+| `debug.system` | 1 | `SystemInfo` |
+| `editors` | 12 | chart, character, stage, dialogue, week, menu-character, note-splash editors |
+| `editors.charting` | 8 | grid, sections, waveform, selection, save/load, events |
 | `editors.helpers` | 5 | per-editor helper modules |
-| `states` | 14 | title, main menu, story, freeplay, mods, credits, achievements, loading, error |
-| `states.helpers` | 3 | freeplay, mods menu, gameplay changers |
-| `states.substates` | 4 | pause, game over, gameplay changers, reset score |
+| `states` | 25 | title, main menu, story, freeplay, mods, credits, achievements, loading, error |
+| `states.helpers` | 4 | freeplay, mods menu, gameplay changers |
+| `states.substates` | 9 | pause, game over, gameplay changers, reset score |
 | `play` | 3 | `PlayState`, `BaseStage`, `CutsceneHandler` |
-| `play.helpers` | 14 | the split halves of `PlayState` |
-| `play.objects` | 3 | rating/judge/MS popups, sustain splash |
-| `objects` | 24 | `Note`, `Character`, `Alphabet`, icons, dialogue, menu items |
-| `options` | 13 | options menus and the `Option` model |
+| `play.helpers` | 37 | the split halves of `PlayState` |
+| `play.objects` | 4 | rating/judge/MS popups, sustain splash |
+| `objects` | 35 | `Note`, `Character`, `Alphabet`, icons, dialogue, menu items |
+| `objects.ui` | 2 | `CustomFlxUI`, `EditorTooltips` |
+| `options` | 15 | options menus and the `Option` model |
 | `options.helpers` | 2 | note-colour preview, shared menu logic |
-| `psychlua` | 12 | Lua/Python/HScript hosts, `Convert`, modchart sprites |
-| `psychlua.callbacks` | 15 | the Lua standard library, grouped by topic |
-| `psychlua.pystdlib` | 11 | the Python standard library |
+| `psychlua` | 16 | Lua/Python/HScript hosts, `Convert`, modchart sprites |
+| `psychlua.callbacks` | 22 | the Lua standard library, grouped by topic |
+| `psychlua.pystdlib` | 19 | the Python standard library |
+| `modchart` | 12 | modifier model, event manager, playfield, easing, output |
+| `modchart.modifiers` | 36 | one module per modifier (`Drunk`, `Bounce`, `CenterRotate`, …) |
+| `modchart.lab` | 8 | the Modchart Lab: catalog, keyframes, export |
 | `stages` | 13 | hardcoded base-game stages |
 | `stages.objects` | 13 | stage props (train, tankmen, A-Bot speaker, …) |
-| `shaders` | 42 | GLSL effects, mostly `*Shader` + `*Effect` pairs |
+| `shaders` | 76 | GLSL effects, mostly `*Shader` + `*Effect` pairs |
 | `music` | 1 | the freeplay music player |
-| `mobile` | 4 (+5) | touch controls, storage, first-run copy state |
-| `android` | 1 (+13) | JNI bridges and the Android platform services |
+| `mobile` | 4 | touch controls, storage, first-run copy state |
+| `mobile.flixel` | 4 | virtual pad, hitbox and button overrides |
+| `mobile.files` | 2 | file picker, mod zip installer |
+| `mobile.options` | 1 | `MobileOptionsSubState` |
+| `ios.platform` | 4 | iOS display, platform, std-fire and storage bridges |
 | `utils` | 6 | platform detection, native calls, memory, dates |
+| `system` | 1 | `Window` |
 | `headers` | 6 | `typedef` re-export modules |
-| `flixel`, `flixel.addons.ui`, `flxanimate` | 2+ | engine overrides of library classes |
+| `hxluajit` | 1 | `BionicStdio` for Android LuaJIT |
+| `flxanimate` | 1 | `PsychFlxAnimate` override |
+
+Library overrides of `flixel`, `openfl`, `lime`, `flxanimate` and `funkin.vis` live under
+`source/source-haxelib-patches/` (29 modules) and are described in
+[the patch page](./haxelib-patches.md).
 
 ## Naming and layout conventions
 
