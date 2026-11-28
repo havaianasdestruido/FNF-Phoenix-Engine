@@ -25,7 +25,7 @@
 - **Performance improvements:** script caching, optimized note processing, and reduced editor/UI overhead.
 - **Python scripting:** Hython integration alongside Lua/Luau and HScript, for folder-based mods as well as Haxe source mods. In other wordsm _you can natively make Python only mods, Lua + Python mods and even HScript + Lua + Python mods!_
 - **Gameplay and editor improvements:** V-Slice-style camera zoom, zoom tweening, crossfades, decimal hit windows, and chart editor optimizations.
-- **Platform support:** Android integrations, native platform utilities, Linux GameMode support, (_W.I.P.) Web support and build fixes.
+- **Platform support:** Android integrations, native platform utilities, Linux GameMode support, (_W.I.P._) Web support, (_NEW!_) Flash targeting support and build fixes.
 - **Softmod utilities:** [`stdfire`](website/docs/modding/stdfire.md) provides cross-platform title changes, native message boxes and non-modal warnings to scripts.
 - **Early & Late ratings:** the rating popup also tells you which side of the hit window you landed on, with art for every bundled ratings style and a configurable dead zone. Ported from [Mic'd Up!](https://github.com/Verwex/Funkin-Mic-d-Up-SC). See [Early & Late](docs/EARLY_LATE.md).
 - **Mic'd Up icons:** the Mic'd Up and Vanilla health-icon sets as selectable styles (Options → Visuals and UI → Health Icon Style), plus Mic'd Up's redrawn difficulty labels in Story Mode. Ported from [Mic'd Up!](https://github.com/Verwex/Funkin-Mic-d-Up-SC). See [Mic'd Up icons](docs/MICD_UP_ICONS.md).
