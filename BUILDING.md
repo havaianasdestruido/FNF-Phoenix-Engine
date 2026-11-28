@@ -145,7 +145,9 @@ run `haxelib setup` if you have not configured Haxelib yet. The preparation
 script checks the tools, installs the project's pinned Flash Haxe libraries,
 verifies them, and creates MP3 copies of the Ogg assets. It requires internet
 access and changes the active versions of the installed Haxelibs; it does not
-install system packages or start the build.
+install system packages or start the build. Haxelib confirmations are accepted
+automatically, so existing Git library checkouts (including local changes) may
+be overwritten. Back up any custom library changes first.
 
 From the project root, run one of:
 
