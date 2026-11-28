@@ -58,17 +58,19 @@ fi
 echo "Haxe version: $(haxe --version) (project CI uses 4.3.7)"
 if [ "$install_libs" -eq 1 ]; then
   echo "Installing the pinned Flash haxelibs (this changes active haxelib versions)..."
+  echo "Haxelib confirmations are accepted automatically; existing Git library checkouts may be overwritten."
   # Keep these versions in sync with hmm.json and the OS setup scripts.
-  haxelib git lime https://github.com/JS-Engine-things/lime-8.1.2 45816ca456764761cbea8d3cc57701a592f892f1 --quiet
-  haxelib git openfl https://github.com/JS-Engine-things/openfl f2158f144bd77c950fb965939ea9bece48e45962 --quiet
-  haxelib git flixel https://github.com/JS-Engine-things/flixel-JS-Engine baa47998542eab29f4a9cc02a0283d6120d6b1ef --quiet
-  haxelib install flixel-addons 3.2.3 --quiet
-  haxelib install flixel-ui 2.6.0 --quiet
-  haxelib git flxanimate https://github.com/Dot-Stuff/flxanimate 768740a56b26aa0c072720e0d1236b94afe68e3e --quiet
-  haxelib git funkin.vis https://github.com/JS-Engine-things/funkVis-FrequencyFixed badf0368f0035d0d7bab6529fcbc1ca22e47d31a --quiet
-  haxelib git grig.audio https://github.com/JS-Engine-things/grig.audio eb5cad389e6110af6767457a62b9a80af2507826 --quiet
-  haxelib git tjson https://github.com/moxie-coder/tjson 7e2b6540bee6c3d94cd3b957453ffb1e3e438c59 --quiet
-  haxelib install hxp --quiet
+  # --quiet only reduces output; --always suppresses overwrite confirmations.
+  haxelib git lime https://github.com/JS-Engine-things/lime-8.1.2 45816ca456764761cbea8d3cc57701a592f892f1 --quiet --always
+  haxelib git openfl https://github.com/JS-Engine-things/openfl f2158f144bd77c950fb965939ea9bece48e45962 --quiet --always
+  haxelib git flixel https://github.com/JS-Engine-things/flixel-JS-Engine baa47998542eab29f4a9cc02a0283d6120d6b1ef --quiet --always
+  haxelib install flixel-addons 3.2.3 --quiet --always
+  haxelib install flixel-ui 2.6.0 --quiet --always
+  haxelib git flxanimate https://github.com/Dot-Stuff/flxanimate 768740a56b26aa0c072720e0d1236b94afe68e3e --quiet --always
+  haxelib git funkin.vis https://github.com/JS-Engine-things/funkVis-FrequencyFixed badf0368f0035d0d7bab6529fcbc1ca22e47d31a --quiet --always
+  haxelib git grig.audio https://github.com/JS-Engine-things/grig.audio eb5cad389e6110af6767457a62b9a80af2507826 --quiet --always
+  haxelib git tjson https://github.com/moxie-coder/tjson 7e2b6540bee6c3d94cd3b957453ffb1e3e438c59 --quiet --always
+  haxelib install hxp --quiet --always
 fi
 
 # Verify even with --skip-libs; do not proceed with missing dependencies.
