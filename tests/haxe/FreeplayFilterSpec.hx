@@ -77,6 +77,7 @@ class FreeplayFilterSpec
     testCycleMod();
     testResetKeepsStars();
     testAvailableMods();
+    testOrderMatchesTheComparisonScan();
     testRevisionMovesOnlyOnChange();
     testBadInputIsHarmless();
     Sys.println('FreeplayFilterSpec passed');
@@ -520,6 +521,102 @@ class FreeplayFilterSpec
     equal(filter.revision, start + 7, 'reset bumps it once');
     filter.resetAll();
     equal(filter.revision, start + 7, 'resetting twice changes nothing');
+  }
+
+  static function referenceNormalize(value:String):String
+  {
+    return value == null ? '' : StringTools.trim(value.toLowerCase());
+  }
+
+  static function referenceCompareText(a:String, b:String):Int
+  {
+    final one:String = referenceNormalize(a);
+    final two:String = referenceNormalize(b);
+    if (one < two) return -1;
+    if (one > two) return 1;
+    return 0;
+  }
+
+  /**
+   * `order` before the sort keys were hoisted: it normalized both sides of every
+   * comparison inside the comparator. Same inputs must give the same list.
+   */
+  static function referenceOrder(entries:Array<FreeplayFilterEntry>, mode:Int):String
+  {
+    final indexes:Array<Int> = [for (i in 0...entries.length) i];
+    indexes.sort(function(a:Int, b:Int):Int {
+      final one:FreeplayFilterEntry = entries[a];
+      final two:FreeplayFilterEntry = entries[b];
+      var result:Int = 0;
+
+      if (mode == FreeplaySort.MOD)
+      {
+        result = referenceCompareText(FreeplayFilter.modLabel(one.folder), FreeplayFilter.modLabel(two.folder));
+        if (result == 0) result = referenceCompareText(one.songName, two.songName);
+      }
+      else if (mode == FreeplaySort.ACCURACY)
+      {
+        result = referenceCompareAccuracy(one, two);
+        if (result == 0) result = referenceCompareText(one.songName, two.songName);
+      }
+      else if (mode == FreeplaySort.UNPLAYED)
+      {
+        result = referenceCompareUnplayed(one, two);
+        if (result == 0) result = referenceCompareText(one.songName, two.songName);
+      }
+      else
+      {
+        result = referenceCompareText(one.songName, two.songName);
+        if (result == 0) result = referenceCompareText(FreeplayFilter.modLabel(one.folder), FreeplayFilter.modLabel(two.folder));
+      }
+
+      if (result == 0) result = referenceCompareText(one.folder, two.folder);
+      if (result == 0) result = a - b;
+      return result;
+    });
+    return indexes.join(',');
+  }
+
+  static function referenceCompareAccuracy(one:FreeplayFilterEntry, two:FreeplayFilterEntry):Int
+  {
+    final a:Float = one.bestAccuracy;
+    final b:Float = two.bestAccuracy;
+    if (a < 0 && b < 0) return 0;
+    if (a < 0) return 1;
+    if (b < 0) return -1;
+    if (a > b) return -1;
+    if (a < b) return 1;
+    return 0;
+  }
+
+  static function referenceCompareUnplayed(one:FreeplayFilterEntry, two:FreeplayFilterEntry):Int
+  {
+    if (one.played != two.played) return one.played ? 1 : -1;
+    return referenceCompareAccuracy(one, two);
+  }
+
+  static function testOrderMatchesTheComparisonScan():Void
+  {
+    final folders:Array<String> = ['', '', 'mod-a', 'Mod-B', null];
+    final accuracies:Array<Float> = [-1, -1, 0, 0.5, 0.9, 0.95, 1];
+    for (caseIndex in 0...100)
+    {
+      final entries:Array<FreeplayFilterEntry> = [];
+      for (_ in 0...1 + rnd(25))
+      {
+        // A small alphabet plus repeated names keeps ties (and so the stability
+        // tie-break) common.
+        final name:String = [randomName(), randomName()][rnd(2)];
+        entries.push(new FreeplayFilterEntry(name, folders[rnd(folders.length)], accuracies[rnd(accuracies.length)], rnd(3) == 0));
+      }
+
+      final filter = new FreeplayFilterState();
+      for (mode in [FreeplaySort.NAME, FreeplaySort.MOD, FreeplaySort.ACCURACY, FreeplaySort.UNPLAYED])
+      {
+        filter.setSort(mode);
+        equal(FreeplayFilter.order(entries, filter).join(','), referenceOrder(entries, mode), 'case $caseIndex: order in mode $mode');
+      }
+    }
   }
 
   static function testBadInputIsHarmless():Void

@@ -284,14 +284,18 @@ class FreeplayFilter
     return value == null ? '' : StringTools.trim(value.toLowerCase());
   }
 
-  /** Case-insensitive `a` before `b`, ties included. */
-  static function compareText(a:String, b:String):Int
+  /** Case-insensitive `a` before `b` for two keys that are already normalized. */
+  static function compareKey(one:String, two:String):Int
   {
-    final one:String = normalize(a);
-    final two:String = normalize(b);
     if (one < two) return -1;
     if (one > two) return 1;
     return 0;
+  }
+
+  /** Case-insensitive `a` before `b`, ties included. */
+  static function compareText(a:String, b:String):Int
+  {
+    return compareKey(normalize(a), normalize(b));
   }
 
   /** True when the search box, the mod filter and the favourites switch all allow it. */
@@ -329,16 +333,26 @@ class FreeplayFilter
    * Indexes into `entries` in display order: filtered by `matches` and sorted
    * by `state.sort`. Ties keep the order the week files listed them in, so the
    * list never reshuffles between two identical draws.
+   *
+   * The text compared on every comparison is normalized once per entry (see
+   * `orderKeys`) instead of once per comparison; the resulting order is
+   * identical.
+   *
+   * @param entries every song the page knows about, in week-file order.
+   * @param state   current query, mod filter, favourites switch and order.
+   * @return entry indexes: filtered, sorted, stable on ties.
    */
   public static function order(entries:Array<FreeplayFilterEntry>, state:FreeplayFilterState):Array<Int>
   {
+    final mode:Int = state.sort;
+    final keys:Null<Array<String>> = orderKeys(entries, mode);
+
     final indexes:Array<Int> = [];
     for (i in 0...entries.length)
     {
       if (matches(entries[i], state)) indexes.push(i);
     }
 
-    final mode:Int = state.sort;
     indexes.sort(function(a:Int, b:Int):Int {
       final one:FreeplayFilterEntry = entries[a];
       final two:FreeplayFilterEntry = entries[b];
@@ -346,7 +360,7 @@ class FreeplayFilter
 
       if (mode == FreeplaySort.MOD)
       {
-        result = compareText(modLabel(one.folder), modLabel(two.folder));
+        result = compareKey(keys[a], keys[b]);
         if (result == 0) result = compareText(one.songName, two.songName);
       }
       else if (mode == FreeplaySort.ACCURACY)
@@ -361,7 +375,7 @@ class FreeplayFilter
       }
       else
       {
-        result = compareText(one.songName, two.songName);
+        result = compareKey(keys[a], keys[b]);
         if (result == 0) result = compareText(modLabel(one.folder), modLabel(two.folder));
       }
 
@@ -371,6 +385,30 @@ class FreeplayFilter
     });
 
     return indexes;
+  }
+
+  /**
+   * Sort keys of the orders whose primary comparison is text, `null` for the
+   * orders that compare numbers and only fall back to text on ties.
+   *
+   * `order` used to normalize both sides of every comparison, so a rebuild of a
+   * list of `n` songs allocated O(n log n) lowercased strings -- the reason a
+   * large install stuttered on every filter change and every search. One key per
+   * entry is the same order with O(n) allocations.
+   *
+   * @param entries every song the page knows about.
+   * @param mode    one of the `FreeplaySort` orders.
+   * @return the normalized name (`NAME`) or mod label (`MOD`) of each entry;
+   *         `null` for `ACCURACY` and `UNPLAYED`.
+   */
+  static function orderKeys(entries:Array<FreeplayFilterEntry>, mode:Int):Null<Array<String>>
+  {
+    if (mode != FreeplaySort.NAME && mode != FreeplaySort.MOD) return null;
+
+    final keys:Array<String> = [];
+    for (entry in entries)
+      keys.push(mode == FreeplaySort.MOD ? normalize(modLabel(entry.folder)) : normalize(entry.songName));
+    return keys;
   }
 
   /** Best accuracy first, songs without one last. */
