@@ -526,10 +526,9 @@ jobs:
           & haxelib @buildArgs 2>&1 | Tee-Object -FilePath $buildLog
           $buildExitCode = $LASTEXITCODE
           if ($buildExitCode -ne 0) {
-            Get-Content $buildLog -Tail 80 | ForEach-Object {
-              $line = $_.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-              Write-Output "::error title=Windows compile output::$line"
-            }
+            $detail = (Get-Content $buildLog -Tail 80) -join "`n"
+            $detail = $detail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows compile output::$detail"
             exit $buildExitCode
           }
 
@@ -560,11 +559,11 @@ jobs:
           build_status=${PIPESTATUS[0]}
           set -e
           if [ "$build_status" -ne 0 ]; then
-            while IFS= read -r line; do
-              line=${line//%/%25}
-              line=${line//$'\r'/%0D}
-              printf '::error title=Android compile output::%s\n' "$line"
-            done < <(tail -n 80 "$build_log")
+            detail=$(tail -n 80 "$build_log")
+            detail=${detail//%/%25}
+            detail=${detail//$'\r'/%0D}
+            detail=${detail//$'\n'/%0A}
+            printf '::error title=Android compile output::%s\n' "$detail"
             exit "$build_status"
           fi
 
