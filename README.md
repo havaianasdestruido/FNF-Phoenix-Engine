@@ -36,6 +36,180 @@
 - **Native Widescreen multiplatorm:** Play in 16:10, 9:17, etc. etc. Also, on mobile, you can use the _Respect cut-out_ option to ignore the camera cut-out, so its a TRUE widescreen.
 - 
 
+## Screenshots
+
+Explore Phoenix Engine’s menus, gameplay, and settings.
+
+<details>
+<summary>Menus and gameplay</summary>
+
+![Main menu with Story Mode, Freeplay, Mods, Awards, and Credits.](res/img/story_mode.png)
+
+*Main menu with Story Mode, Freeplay, Mods, Awards, and Credits.*
+
+![Story Mode week selection.](res/img/story.png)
+
+*Story Mode week selection.*
+
+![Freeplay song selection and search.](res/img/freeplay.png)
+
+*Freeplay song selection and search.*
+
+![Gameplay with the note lanes and HUD.](res/img/in_game.png)
+
+*Gameplay with the note lanes and HUD.*
+
+![Pause menu with the hold-to-exit action.](res/img/hold_exit.png)
+
+*Pause menu with the hold-to-exit action.*
+
+![Song loading screen.](res/img/loading.png)
+
+*Song loading screen.*
+
+![Achievements and player stats screen.](res/img/achiv.png)
+
+*Achievements and player stats screen.*
+
+</details>
+
+<details>
+<summary>Options and accessibility</summary>
+
+![Options menu categories.](res/img/options.png)
+
+*Options menu categories.*
+
+![High Contrast accessibility setting.](res/img/dark.png)
+
+*High Contrast accessibility setting.*
+
+![Flashing Lights accessibility setting.](res/img/lights.png)
+
+*Flashing Lights accessibility setting.*
+
+![Reduced Motion accessibility setting.](res/img/reduce_mot.png)
+
+*Reduced Motion accessibility setting.*
+
+![Widescreen graphics setting.](res/img/widescreen.png)
+
+*Widescreen graphics setting.*
+
+![Doido Miss Counter visual setting.](res/img/doido.png)
+
+*Doido Miss Counter visual setting.*
+
+![Master Volume audio setting.](res/img/master_vol.png)
+
+*Master Volume audio setting.*
+
+![Mute Audio setting.](res/img/mute_aud.png)
+
+*Mute Audio setting.*
+
+</details>
+
+<details>
+<summary>Performance and rendering</summary>
+
+![Memory Profile optimization setting.](res/img/mem_prof.png)
+
+*Memory Profile optimization setting.*
+
+![Adaptive Performance optimization setting.](res/img/adap_perf.png)
+
+*Adaptive Performance optimization setting.*
+
+![Maximum rendered notes setting.](res/img/max_note.png)
+
+*Maximum rendered notes setting.*
+
+![Video Rendering Mode and framerate settings.](res/img/vid_render.png)
+
+*Video Rendering Mode and framerate settings.*
+
+</details>
+
+<details>
+<summary>Controls and input</summary>
+
+![Controller Mode gameplay setting.](res/img/controll.png)
+
+*Controller Mode gameplay setting.*
+
+![Gamepad Deadzone gameplay setting.](res/img/gamepad_dead.png)
+
+*Gamepad Deadzone gameplay setting.*
+
+![Input Tester showing keyboard, gamepad, and touch input.](res/img/gamepad.png)
+
+*Input Tester showing keyboard, gamepad, and touch input.*
+
+![Input Tester showing input timing and recent key presses.](res/img/gamepad2.png)
+
+*Input Tester showing input timing and recent key presses.*
+
+</details>
+
+<details>
+<summary>Mods and script security</summary>
+
+![Mod information and enabled script security.](res/img/mod_sec.png)
+
+*Mod information and enabled script security.*
+
+![Confirmation before turning off script security for a mod.](res/img/mod_sec2.png)
+
+*Confirmation before turning off script security for a mod.*
+
+![Mod menu with the security status for the selected mod.](res/img/mod_sec3.png)
+
+*Mod menu with the security status for the selected mod.*
+
+![Mod information with script security turned off.](res/img/mod_sec4.png)
+
+*Mod information with script security turned off.*
+
+</details>
+
+<details>
+<summary>Other settings</summary>
+
+![Deep link registration setting.](res/img/deeplink.png)
+
+*Deep link registration setting.*
+
+![Disable Splash Screen setting.](res/img/disable_splash.png)
+
+*Disable Splash Screen setting.*
+
+![Disable April Fools setting.](res/img/disable_troll.png)
+
+*Disable April Fools setting.*
+
+![JS Engine Recharts setting.](res/img/js_rechart.png)
+
+*JS Engine Recharts setting.*
+
+![Pre-release updates setting.](res/img/pre_rel.png)
+
+*Pre-release updates setting.*
+
+![Safe Mode setting for startup mods.](res/img/safe_mode.png)
+
+*Safe Mode setting for startup mods.*
+
+![Verbose Lua Logging setting.](res/img/verb_lua.png)
+
+*Verbose Lua Logging setting.*
+
+![VLog session logging setting.](res/img/vlog.png)
+
+*VLog session logging setting.*
+
+</details>
+
 ## Contributing
 
 Bug fixes, features, example mods, platform ports, and upstream backports are welcome.
