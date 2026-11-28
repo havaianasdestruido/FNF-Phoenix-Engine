@@ -540,8 +540,15 @@ jobs:
           if ($buildFlag -eq 'officialBuild') {
             $buildArgs += '-DHXCPP_OPTIMIZE_LINK'
           }
-          & haxelib @buildArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $buildLog = Join-Path $env:RUNNER_TEMP 'windows-build.log'
+          & haxelib @buildArgs 2>&1 | Tee-Object -FilePath $buildLog
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0) {
+            $detail = (Get-Content $buildLog -Tail 120) -join "`n"
+            $detail = $detail.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows compile output::$detail"
+            exit $buildExitCode
+          }
 
       # ==========================================
       # Compile Android
@@ -564,7 +571,19 @@ jobs:
           if [ "${{ inputs.fullAssets }}" != "true" ]; then
             args+=("-DNO_BUILTIN_CONTENT")
           fi
-          haxelib run lime build android "${args[@]}"
+          build_log="$RUNNER_TEMP/android-build.log"
+          set +e
+          haxelib run lime build android "${args[@]}" 2>&1 | tee "$build_log"
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            detail=$(tail -n 120 "$build_log")
+            detail=${detail//%/%25}
+            detail=${detail//$'\r'/%0D}
+            detail=${detail//$'\n'/%0A}
+            printf '::error title=Android compile output::%s\n' "$detail"
+            exit "$build_status"
+          fi
 
       # ==========================================
       # Verify the actual merged Android manifest
