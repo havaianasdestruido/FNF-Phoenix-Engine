@@ -57,17 +57,20 @@ Two goals drive every decision in the codebase:
 
 ```text
 FNF-Phoenix-Engine/
-├── source/                    # all engine Haxe code (284 modules, 36 packages)
-├── source/source-haxelib-patches/    # whole-file overrides of flixel/openfl/funkin.vis
-├── assets/                    # preload/shared/embed asset libraries, fonts, songs
-├── mods/                      # user mods (soft modding); ships with bf-clicker
-├── example_mods/              # mod template zip + script templates
-├── android/src/…              # Java sources injected into Android builds
-├── setup/                     # per-platform haxelib bootstrap scripts
-├── templates/                 # Lime project templates (manifests, html, plists)
-├── tools/                     # repo tooling
-├── project.hxp                # the build script: flags, targets, asset libraries
-└── website/                   # this documentation site
+├── source/                     # all engine Haxe code (559 modules, 44 packages)
+│   ├── source-haxelib-patches/ # 29 whole-file overrides of flixel/openfl/lime/flxanimate/funkin.vis
+│   ├── android/src/…           # Java sources injected into Android builds
+│   └── templates/              # Lime project templates (MainActivity, AndroidManifest, iOS plist)
+├── assets/                     # preload/shared/embed asset libraries, fonts, songs
+├── mods/                       # user mods (soft modding); ships with bf-clicker (Python),
+│                               #   phoenix-showcase (Lua), win32modchart, transparency-test,
+│                               #   the shaders pack and the psych-scripts submodule
+├── example_mods/               # mod template zip + script templates
+├── setup/                      # per-platform haxelib bootstrap scripts
+├── art/                        # icons and the desktop build scripts
+├── tools/                      # repo tooling
+├── project.hxp                 # the build script: flags, targets, asset libraries
+└── website/                    # this documentation site
 ```
 
 The two files that explain the most, fastest, are **`project.hxp`** (what gets compiled,
