@@ -157,6 +157,8 @@ class CommandLineWiringSpec
       final setup = text(script);
       contains(setup, 'haxelib install docopt-ng 0.9.1 --quiet', '$script installs docopt-ng and its declared dependencies');
       absent(setup, 'haxelib install docopt-ng 0.9.1 --quiet --skip-dependencies', '$script must not leave docopt-ng dependencies unresolved');
+      contains(setup, 'haxelib set hxcpp git', '$script restores the pinned hxcpp after installing hxp');
+      check(setup.indexOf('haxelib install hxp') < setup.indexOf('haxelib set hxcpp git'), '$script selects hxcpp after hxp can change it');
     }
 
     final project = text('project.hxp');

@@ -368,6 +368,60 @@ jobs:
         shell: cmd
         run: call setup\windows.bat
 
+      # The final `haxelib install hxp` can select registry hxcpp 4.3.2 over
+      # hmm.json's pinned Git checkout. Re-select and validate that exact
+      # checkout after both fresh installs and cache restores.
+      - name: Select pinned hxcpp dependency
+        if: steps.target-selection.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          function Stop-WithAnnotation([string]$message) {
+            $message = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Pinned hxcpp dependency::$message"
+            exit 1
+          }
+
+          $setOutput = & haxelib set hxcpp git 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($setOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not select the pinned hxcpp Git version: $detail"
+          }
+
+          $pathOutput = & haxelib path hxcpp 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ($pathOutput | ForEach-Object { [string]$_ }) -join ' '
+            Stop-WithAnnotation "Could not resolve hxcpp after selecting Git: $detail"
+          }
+          $hxcppPath = [string]($pathOutput | Select-Object -First 1)
+          $hxcppPath = $hxcppPath.Trim()
+          if ([string]::IsNullOrWhiteSpace($hxcppPath)) {
+            Stop-WithAnnotation 'haxelib path hxcpp returned no library directory.'
+          }
+          $hxcppManifest = Join-Path $hxcppPath 'haxelib.json'
+          if (-not (Test-Path -LiteralPath $hxcppManifest -PathType Leaf)) {
+            Stop-WithAnnotation "The active hxcpp checkout is missing its manifest: $hxcppManifest"
+          }
+          try {
+            $null = Get-Content $hxcppManifest -Raw | ConvertFrom-Json
+          } catch {
+            Stop-WithAnnotation "The active hxcpp manifest cannot be parsed: $hxcppManifest ($($_.Exception.Message))"
+          }
+
+          $manifest = Get-Content hmm.json -Raw | ConvertFrom-Json
+          $dependency = $manifest.dependencies | Where-Object { $_.name -eq 'hxcpp' } | Select-Object -First 1
+          if (-not $dependency) {
+            Stop-WithAnnotation 'hmm.json has no hxcpp dependency to verify.'
+          }
+          $revisionOutput = & git -C $hxcppPath rev-parse HEAD 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            Stop-WithAnnotation "The active hxcpp path is not a Git checkout: $hxcppPath"
+          }
+          $revision = ($revisionOutput | Select-Object -First 1).ToString().Trim()
+          if ($revision -ne $dependency.ref) {
+            Stop-WithAnnotation "hxcpp is at $revision, but hmm.json pins $($dependency.ref)."
+          }
+          Write-Output "::notice title=Pinned hxcpp dependency::Using hmm.json commit $revision"
+
       # Cache entries are immutable. Check the entire manifest after restoring
       # or installing it, before the save step can publish an incomplete cache.
       - name: Verify Haxelib dependencies

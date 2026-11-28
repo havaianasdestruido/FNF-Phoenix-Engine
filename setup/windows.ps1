@@ -27,5 +27,6 @@ haxelib git hxnativefiledialog https://github.com/MAJigsaw77/hxnativefiledialog 
 # Install declared transitive dependencies too; haxelib path rejects an incomplete docopt-ng install.
 haxelib install docopt-ng 0.9.1 --quiet
 haxelib install hxp
+haxelib set hxcpp git
 Write-Host "Finished!"
 if (-not $env:CI) { Read-Host "Press Enter to continue" }

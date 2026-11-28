@@ -218,6 +218,19 @@ for name in "Install haxelib dependencies (Android)" "Install haxelib dependenci
     || fail "$name must run whenever the exact haxelib key misses"
 done
 
+# The hxp install can select its registry hxcpp version. CI must re-select
+# and verify the manifest-pinned Git checkout on both cold and warm caches.
+have_step "Select pinned hxcpp dependency"
+hxcpp_select=$(step "Select pinned hxcpp dependency")
+step_if "$hxcpp_select" | grep -qF "steps.target-selection.outputs.enabled == 'true'" \
+  || fail "the pinned hxcpp checkout must be selected for every enabled target"
+grep -qF 'haxelib set hxcpp git' <<<"$hxcpp_select" \
+  || fail "CI must select the hmm.json hxcpp Git dependency after installation/cache restore"
+grep -qF 'haxelib.json' <<<"$hxcpp_select" \
+  || fail "CI must validate the selected hxcpp manifest before compiling"
+grep -qF 'rev-parse HEAD' <<<"$hxcpp_select" \
+  || fail "CI must verify the selected hxcpp checkout matches its pinned commit"
+
 # Immutable Haxelib snapshots must be validated before the cache save. A
 # partial install (for example, one missing docopt-ng) must never become an
 # exact hit that skips the dependency installer on every later build.
@@ -231,8 +244,10 @@ grep -qF 'hmm.json' <<<"$haxelib_verify" \
   || fail "Haxelib cache verification must cover the dependency manifest"
 grep -qF "hscript-improved" <<<"$haxelib_verify" \
   || fail "Haxelib cache verification must account for the hscript-improved alias"
+select_line=$(grep -nFx "      - name: Select pinned hxcpp dependency" "$workflow" | cut -d: -f1)
 verify_line=$(grep -nFx "      - name: Verify Haxelib dependencies" "$workflow" | cut -d: -f1)
 save_line=$(grep -nFx "      - name: Save haxelib and hxcpp tools" "$workflow" | cut -d: -f1)
+[ "$select_line" -lt "$verify_line" ] || fail "the pinned hxcpp version must be selected before dependency verification"
 [ "$verify_line" -lt "$save_line" ] || fail "Haxelib dependencies must be verified before saving the cache"
 
 # The cache stores the library contents, not haxelib's runner-local registry
