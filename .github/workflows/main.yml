@@ -380,7 +380,10 @@ jobs:
             $output = & haxelib path $library 2>&1
             if ($LASTEXITCODE -ne 0) {
               $detail = ($output | ForEach-Object { "$_" }) -join ' '
-              throw "Haxelib dependency '$library' (from hmm.json as '$($dependency.name)') is missing. $detail"
+              $message = "Haxelib dependency '$library' (from hmm.json as '$($dependency.name)') is missing. $detail"
+              $message = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error title=Haxelib dependency verification::$message"
+              exit 1
             }
           }
 
