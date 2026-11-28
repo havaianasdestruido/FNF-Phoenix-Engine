@@ -461,15 +461,18 @@ haxelib run lime build project.hxp air -Dofficial -D disable-version-check -DAIR
 
 4. **flash is stricter**: The local Haxe toolchain treats Int/UInt comparison and missing non-optional default args as hard errors on flash targets. Code must pass explicit arguments on flash builds.
 
-### Machine-local haxelib patches (override into repo still pending)
+### Haxelib class-path patches for Flash & AIR
 
-The following 7 haxelib files have been patched locally to fix build issues. They are NOT yet committed as class-path overrides in the repo (override commit pending). If you encounter build failures, these are the files to check:
+Flash / AIR fixes are committed as class-path overrides under
+`source/source-haxelib-patches/` (see `website/docs/architecture/haxelib-patches.md`),
+including:
 
 - `flixel/sound/FlxSound.hx`
 - `flixel/graphics/tile/FlxDrawTrianglesItem.hx`
 - `flixel/graphics/tile/FlxDrawQuadsItem.hx`
 - `flixel/util/FlxGradient.hx`
 - `flixel/util/FlxSave.hx`
+- `flixel/group/FlxGroup.hx` (prevents Flash/AIR unstable `Array.sort` 30 Hz draw-order blinking)
 - `openfl/utils/Assets.hx`
 - `funkin/vis/dsp/SpectralAnalyzer.hx`
 
