@@ -70,6 +70,7 @@ class FreeplayFilterSpec
     testRandomPick();
     testStatsFoldDifficulties();
     testStatsResolveTheLongestPath();
+    testStatsMatchTheLinearScan();
     testStatsSurviveEmptyMaps();
     testStars();
     testCycleSort();
@@ -274,6 +275,126 @@ class FreeplayFilterSpec
     onlyFoo.set('some-other-song-hard', 1.0);
     final stats2:Map<String, FreeplaySongStat> = FreeplayFilter.collectStats(['foo'], scores, onlyFoo);
     near(stats2.get('foo').bestAccuracy, 0.2, 'unknown keys are ignored');
+  }
+
+  // Deterministic LCG: the cross-check below must be reproducible in CI.
+  static var rngState:Int = 20261128;
+
+  static function rnd(max:Int):Int
+  {
+    rngState = (rngState * 97 + 31) % 100003;
+    return rngState % max;
+  }
+
+  static function randomName():String
+  {
+    final words:Int = 1 + rnd(3);
+    final parts:Array<String> = [];
+    for (_ in 0...words)
+    {
+      final letters:Array<String> = [];
+      for (_ in 0...1 + rnd(3)) letters.push('abc'.charAt(rnd(3)));
+      parts.push(letters.join(''));
+    }
+    return parts.join('-');
+  }
+
+  /**
+   * The fold used to resolve every save key against a length-sorted scan of the
+   * song paths. Keep that implementation as the reference: the indexed fold has
+   * to agree with it on every input, including names that contain `-`.
+   */
+  static function referenceResolvePath(key:String, sortedPaths:Array<String>):String
+  {
+    if (key == null || key.length == 0) return null;
+    for (path in sortedPaths)
+    {
+      if (key == path) return path;
+      if (key.length > path.length + 1 && StringTools.startsWith(key, path + '-')) return path;
+    }
+    return null;
+  }
+
+  static function referenceCollectStats(paths:Array<String>, scores:Map<String, Int>, ratings:Map<String, Float>):Map<String, FreeplaySongStat>
+  {
+    final stats:Map<String, FreeplaySongStat> = new Map();
+    final sorted:Array<String> = [];
+    for (path in paths)
+    {
+      if (path == null || path.length == 0) continue;
+      if (stats.exists(path)) continue;
+      stats.set(path, new FreeplaySongStat());
+      sorted.push(path);
+    }
+    sorted.sort(function(a:String, b:String):Int return b.length - a.length);
+
+    if (ratings != null)
+    {
+      for (key in ratings.keys())
+      {
+        final path:String = referenceResolvePath(key, sorted);
+        if (path == null) continue;
+        final value:Float = ratings.get(key);
+        final stat:FreeplaySongStat = stats.get(path);
+        if (value > stat.bestAccuracy) stat.bestAccuracy = value;
+        if (value > 0) stat.played = true;
+      }
+    }
+    if (scores != null)
+    {
+      for (key in scores.keys())
+      {
+        final path:String = referenceResolvePath(key, sorted);
+        if (path == null) continue;
+        if (scores.get(key) > 0) stats.get(path).played = true;
+      }
+    }
+    return stats;
+  }
+
+  static function testStatsMatchTheLinearScan():Void
+  {
+    final difficulties:Array<String> = ['', '-easy', '-hard', '-bar', '-x'];
+    for (caseIndex in 0...200)
+    {
+      final paths:Array<String> = [];
+      for (_ in 0...1 + rnd(6)) paths.push(randomName());
+      // Duplicates, empty and null entries must behave the same in both folds.
+      if (caseIndex % 5 == 0) paths.push(paths[0]);
+      if (caseIndex % 7 == 0) paths.push('');
+      if (caseIndex % 11 == 0) paths.push(cast null);
+
+      final known:Array<String> = [];
+      for (path in paths) if (path != null && path.length > 0 && !known.contains(path)) known.push(path);
+
+      final scores:Map<String, Int> = new Map();
+      final ratings:Map<String, Float> = new Map();
+      for (keyIndex in 0...1 + rnd(10))
+      {
+        // Mostly keys of a listed song, sometimes a stranger the fold must ignore.
+        final base:String = known.length > 0 && rnd(6) > 0 ? known[rnd(known.length)] : randomName();
+        final key:String = base + difficulties[rnd(difficulties.length)];
+        scores.set(key, rnd(3) == 0 ? 0 : 500 + keyIndex);
+        ratings.set(key, (rnd(100) / 100.0) - (rnd(4) == 0 ? 0.2 : 0));
+      }
+
+      final actual:Map<String, FreeplaySongStat> = FreeplayFilter.collectStats(paths, scores, ratings);
+      final expected:Map<String, FreeplaySongStat> = referenceCollectStats(paths, scores, ratings);
+
+      var actualKeys:Int = 0;
+      for (_ in actual.keys()) actualKeys++;
+      var expectedKeys:Int = 0;
+      for (_ in expected.keys()) expectedKeys++;
+      equal(actualKeys, expectedKeys, 'case $caseIndex: same number of songs');
+
+      for (path in known)
+      {
+        check(actual.exists(path) == expected.exists(path), 'case $caseIndex: $path exists in both');
+        if (!actual.exists(path)) continue;
+        near(actual.get(path).bestAccuracy, expected.get(path).bestAccuracy, 'case $caseIndex: $path best accuracy');
+        equal(actual.get(path).played, expected.get(path).played, 'case $caseIndex: $path played');
+      }
+    }
   }
 
   static function testStatsSurviveEmptyMaps():Void
