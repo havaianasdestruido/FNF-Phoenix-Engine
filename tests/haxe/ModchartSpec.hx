@@ -214,6 +214,35 @@ class ModchartSpec
 		manager.update(24);
 		approx(manager.getPercent('drunk', 0), 1.0, 'player-scoped set leaves other side');
 		approx(manager.getPercent('drunk', 1), 0.3, 'player-scoped set');
+
+		// Out-of-order insertion, equal-beat FIFO tie-breaking, and callback self-mutation.
+		final tieMgr:ModchartManager = new ModchartManager();
+		final log:Array<Int> = [];
+		tieMgr.callback(8, function(_) log.push(4));
+		tieMgr.callback(4, function(_) log.push(1));
+		tieMgr.callback(4, function(_) {
+			log.push(2);
+			tieMgr.callback(6, function(_) log.push(3));
+		});
+		tieMgr.callback(2, function(_) log.push(0));
+		tieMgr.update(5);
+		check(log.length == 3 && log[0] == 0 && log[1] == 1 && log[2] == 2, 'sorted beats and FIFO tie order preserved');
+		tieMgr.update(8);
+		check(log.length == 5 && log[3] == 3 && log[4] == 4, 'callback-scheduled event runs in order on next update');
+
+		// Callback clearing the timeline mid-update drops pending events without corrupting compaction.
+		final resetMgr:ModchartManager = new ModchartManager();
+		var postResetHits:Int = 0;
+		resetMgr.callback(1, function(_) {
+			resetMgr.clear();
+			resetMgr.callback(3, function(_) postResetHits++);
+		});
+		resetMgr.set('drunk', 2, 0.9, -1);
+		resetMgr.update(1);
+		resetMgr.update(2);
+		approx(resetMgr.getPercent('drunk', 0), 0, 'cleared timeline event does not stay scheduled');
+		resetMgr.update(3);
+		check(postResetHits == 1, 'event scheduled after clear inside callback still fires');
 	}
 
 	static function reverseAndXmod():Void

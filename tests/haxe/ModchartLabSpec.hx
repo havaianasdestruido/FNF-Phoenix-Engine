@@ -171,6 +171,26 @@ class ModchartLabSpec
 		single.record(3, 0.5);
 		approx(single.valueAt(0, ModchartEase.linear), 0.5, 'single key holds before');
 		approx(single.valueAt(7, ModchartEase.linear), 0.5, 'single key holds after');
+		check(Math.isNaN(track.valueAt(Math.NaN, ModchartEase.linear)), 'NaN beat propagates NaN across multi-key track');
+
+		// Multi-segment out-of-order insertion + interior spacing + binary-search evaluation parity.
+		final dense:ModchartLabTrack = new ModchartLabTrack('tipsy', 'tipsy', 0);
+		final order:Array<Int> = [14, 2, 19, 0, 7, 11, 4, 16, 9, 1, 18, 6, 13, 3, 15, 8, 12, 5, 17, 10];
+		for (idx in order)
+			check(dense.record(idx * 2.0, idx * 0.25) == true, 'out-of-order insert ' + idx);
+		check(dense.keys.length == 20, '20 distinct beats recorded');
+		for (i in 0...20)
+		{
+			approx(dense.keys[i].beat, i * 2.0, 'sorted beat at ' + i);
+			approx(dense.valueAt(i * 2.0, ModchartEase.linear), i * 0.25, 'exact key lookup at ' + i);
+			if (i < 19)
+				approx(dense.valueAt(i * 2.0 + 1.0, ModchartEase.linear), (i + 0.5) * 0.25, 'midpoint lookup at ' + i);
+		}
+		// Interior spacing bucket update (between beat 10 and beat 12 with spacing 0.5).
+		check(dense.record(10.3, 9.5, 0.5) == true, 'interior spacing bucket rewrites preceding key');
+		check(dense.keys.length == 20, 'interior spacing rewrite preserves key count');
+		approx(dense.keys[5].beat, 10.0, 'interior spacing keeps beat 10');
+		approx(dense.keys[5].value, 9.5, 'interior spacing updates value at beat 10');
 	}
 
 	static function trackHousekeeping():Void
