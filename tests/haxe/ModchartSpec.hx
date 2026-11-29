@@ -118,6 +118,17 @@ class ModchartSpec
 		check(!store.isIdle(), 'non-zero store is not idle');
 		store.set('drunk', 0, -1);
 		check(store.isIdle(), 'zeroed store is idle');
+		store.set('  NoteOffsetX1 ', -0.75, 0);
+		check(!store.isIdle(), 'lane-suffixed negative percent marks store active');
+		approx(store.getLane('noteOffsetX', 1, 0), -0.75, 'getLane reads lane-suffixed percent with mixed case');
+		approx(store.getLane('noteOffsetX', 1, 1), 0, 'getLane isolates player side');
+		approx(store.getLane('noteOffsetX', 2, 0), 0, 'getLane returns 0 on unset lane');
+		store.set('NoteOffsetX', 0.25, 0);
+		approx(store.getLane('  NOTEOFFSETX', 1, 0), -0.5, 'getLane sums base and lane percents');
+		store.set('noteOffsetX1', 0, 0);
+		approx(store.getLane('noteOffsetX', 1, 0), 0.25, 'zeroing lane percent leaves base percent');
+		store.set('noteOffsetX', 0, 0);
+		check(store.isIdle(), 'zeroing both base and lane percents restores idle state');
 		store.clear();
 		check(store.names().length == 0, 'clear empties store');
 	}

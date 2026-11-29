@@ -88,9 +88,29 @@ class PlayField
 		percents.set(name, value, player);
 	}
 
+	/**
+	 * Reads the stored percent for `name` on `player`.
+	 *
+	 * @param name Modifier percent name.
+	 * @param player Player side index.
+	 * @return Stored percent value.
+	 */
 	public function getPercent(name:String, player:Int):Float
 	{
 		return percents.get(name, player);
+	}
+
+	/**
+	 * Reads the combined base and lane-specific percent (`name` + `name + lane`) on `player`.
+	 *
+	 * @param name Base modifier percent name.
+	 * @param lane Receptor lane index.
+	 * @param player Player side index.
+	 * @return Combined base + lane percent value.
+	 */
+	public inline function getPercentLane(name:String, lane:Int, player:Int):Float
+	{
+		return percents.getLane(name, lane, player);
 	}
 
 	public function set(name:String, beat:Float, value:Float, player:Int = -1):Void
