@@ -183,6 +183,9 @@ class Note extends FlxSprite
 
 	public var hitsoundDisabled:Bool = false;
 
+	/** Cached index inside its owning `FlxTypedGroup.members` array (`-1` when unindexed). */
+	public var poolIndex:Int = -1;
+
 	public var pixelNote:Bool = false;
 	public var useRGBShader(default, set):Bool = true;
 

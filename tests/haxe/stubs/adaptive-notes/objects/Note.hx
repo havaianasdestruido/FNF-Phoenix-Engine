@@ -15,6 +15,7 @@ class Note
   public var sustainLength:Float = 250;
   public var parentSL:Float = 250;
   public var noteData:Int = 0;
+  public var poolIndex:Int = -1;
   public var noteHoldSplash:SustainSplash;
   public function new() {}
   public function kill():Void { alive = false; exists = false; }

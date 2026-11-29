@@ -82,11 +82,25 @@ class ModchartLabTrack
 		if (!Math.isFinite(beat) || !Math.isFinite(value))
 			return false;
 
-		var index:Int = 0;
-		while (index < keys.length && keys[index].beat < beat - SAME_BEAT)
-			index++;
+		final len:Int = keys.length;
+		final threshold:Float = beat - SAME_BEAT;
+		var index:Int = len;
+		if (len > 0 && !(keys[len - 1].beat < threshold))
+		{
+			var lo:Int = 0;
+			var hi:Int = len - 1;
+			while (lo < hi)
+			{
+				final mid:Int = (lo + hi) >> 1;
+				if (keys[mid].beat < threshold)
+					lo = mid + 1;
+				else
+					hi = mid;
+			}
+			index = lo;
+		}
 
-		if (index < keys.length && Math.abs(keys[index].beat - beat) <= SAME_BEAT)
+		if (index < len && Math.abs(keys[index].beat - beat) <= SAME_BEAT)
 		{
 			if (keys[index].value == value)
 				return false;
@@ -101,7 +115,10 @@ class ModchartLabTrack
 			keys[index - 1].value = value;
 			return true;
 		}
-		keys.insert(index, {beat: beat, value: value});
+		if (index == len)
+			keys.push({beat: beat, value: value});
+		else
+			keys.insert(index, {beat: beat, value: value});
 		return true;
 	}
 
@@ -118,19 +135,27 @@ class ModchartLabTrack
 	 */
 	public function valueAt(beat:Float, ease:Float->Float, fallback:Float = 0):Float
 	{
-		if (keys.length == 0)
+		final len:Int = keys.length;
+		if (len == 0)
 			return fallback;
 		if (beat <= keys[0].beat)
 			return keys[0].value;
-		final last:LabKeyframe = keys[keys.length - 1];
+		final last:LabKeyframe = keys[len - 1];
 		if (beat >= last.beat)
 			return last.value;
 
-		var index:Int = 1;
-		while (index < keys.length && keys[index].beat < beat)
-			index++;
-		final to:LabKeyframe = keys[index];
-		final from:LabKeyframe = keys[index - 1];
+		var lo:Int = 1;
+		var hi:Int = len - 1;
+		while (lo < hi)
+		{
+			final mid:Int = (lo + hi) >> 1;
+			if (keys[mid].beat < beat)
+				lo = mid + 1;
+			else
+				hi = mid;
+		}
+		final to:LabKeyframe = keys[lo];
+		final from:LabKeyframe = keys[lo - 1];
 		final span:Float = to.beat - from.beat;
 		if (span <= 0)
 			return to.value;

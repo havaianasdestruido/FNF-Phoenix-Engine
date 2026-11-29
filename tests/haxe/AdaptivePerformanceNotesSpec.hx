@@ -62,6 +62,35 @@ class AdaptivePerformanceNotesSpec
     equal(NoteSplash.setups, 2, 'normal preference is still honoured');
     PlayStateNoteHelpers.spawnNoteSplash(state, 10, 20, 0, note);
     equal(NoteSplash.setups, 3, 'direct mod spawn retains its original behavior');
+
+    // Verify O(1) poolIndex stamping in sortNoteGroup, resolveNoteIndex fallback, and linear KillNotes teardown.
+    equal(PlayStateNoteHelpers.resolveNoteIndex(null, note), -1, 'null group returns -1');
+    equal(PlayStateNoteHelpers.resolveNoteIndex(state.notes, null), -1, 'null note returns -1');
+    for (idx in 0...5)
+    {
+      final n = new Note();
+      n.y = (5 - idx) * 10;
+      state.notes.add(n);
+      equal(PlayStateNoteHelpers.resolveNoteIndex(state.notes, n), idx, 'tail/fallback index resolved on add');
+    }
+    ClientPrefs.downScroll = true;
+    PlayStateNoteHelpers.sortNoteGroup(state.notes);
+    for (idx in 0...state.notes.members.length)
+    {
+      final sortedNote = state.notes.members[idx];
+      equal(sortedNote.poolIndex, idx, 'sortNoteGroup stamps poolIndex');
+      equal(PlayStateNoteHelpers.resolveNoteIndex(state.notes, sortedNote), idx, 'resolveNoteIndex hits stamped poolIndex');
+    }
+    // Simulate external HScript swap of two members and confirm resolveNoteIndex self-heals.
+    final first = state.notes.members[0];
+    final last = state.notes.members[4];
+    state.notes.members[0] = last;
+    state.notes.members[4] = first;
+    equal(PlayStateNoteHelpers.resolveNoteIndex(state.notes, first), 4, 'resolveNoteIndex self-heals swapped note (first)');
+    equal(PlayStateNoteHelpers.resolveNoteIndex(state.notes, last), 0, 'resolveNoteIndex self-heals swapped note (last)');
+    PlayStateNoteHelpers.KillNotes(state);
+    equal(state.notes.length, 0, 'KillNotes empties note group cleanly');
+    equal(first.exists, false, 'KillNotes destroys retired members');
     Sys.println('AdaptivePerformanceNotesSpec: PASS');
   }
 }

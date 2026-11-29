@@ -22,6 +22,9 @@ class Alphabet extends FlxSpriteGroup
 	public var bold:Bool = false;
 	public var letters:Array<AlphaCharacter> = [];
 
+	/** Reusable pool of retired glyph sprites so `text` updates avoid `O(L²)` scans and fresh allocations. */
+	private var recycledLetters:Array<AlphaCharacter> = [];
+
 	public var isMenuItem:Bool = false;
 	public var targetY:Int = 0;
 	public var changeX:Bool = true;
@@ -74,9 +77,19 @@ class Alphabet extends FlxSpriteGroup
 		}
 	}
 
+	/** Destroys this alphabet, unregisters it from `liveGroups`, and frees pooled glyphs. */
 	override function destroy()
 	{
 		liveGroups.remove(this);
+		if (recycledLetters != null)
+		{
+			for (letter in recycledLetters)
+			{
+				if (letter != null)
+					letter.destroy();
+			}
+			recycledLetters = null;
+		}
 		super.destroy();
 	}
 
@@ -131,22 +144,56 @@ class Alphabet extends FlxSpriteGroup
 		return newText;
 	}
 
+	/**
+	 * Retires all active glyphs into `recycledLetters` and clears the backing
+	 * `FlxSpriteGroup` in `O(L)` instead of `O(L²)` per-letter array/group scans.
+	 */
 	public function clearLetters()
 	{
-		var i:Int = letters.length;
-		while (i > 0)
+		for (letter in letters)
 		{
-			--i;
-			var letter:AlphaCharacter = letters[i];
-			if(letter != null)
+			if (letter != null)
 			{
 				letter.kill();
-				letters.remove(letter);
-				remove(letter);
+				letter.x -= x;
+				letter.y -= y;
+				@:privateAccess letter._cameras = null;
+				if (recycledLetters != null)
+					recycledLetters.push(letter);
 			}
 		}
+		clear();
 		letters = [];
 		rows = 0;
+	}
+
+	private function acquireLetter():AlphaCharacter
+	{
+		if (recycledLetters != null && recycledLetters.length > 0)
+		{
+			var letter:AlphaCharacter = recycledLetters.pop();
+			letter.revive();
+			letter.alpha = 1;
+			letter.visible = true;
+			letter.color = color;
+			letter.alignOffset = 0;
+			letter.offset.set();
+			return letter;
+		}
+		return new AlphaCharacter();
+	}
+
+	private function attachLetter(letter:AlphaCharacter):Void
+	{
+		if (group.maxSize > 0)
+		{
+			add(letter);
+			return;
+		}
+		@:privateAccess preAdd(letter);
+		group.members.push(letter);
+		@:privateAccess group.length++;
+		@:privateAccess group.onMemberAdd(letter);
 	}
 
 	public function setScale(newX:Float, newY:Null<Float> = null)
@@ -269,7 +316,7 @@ class Alphabet extends FlxSpriteGroup
 					}
 					consecutiveSpaces = 0;
 
-					var letter:AlphaCharacter = cast recycle(AlphaCharacter, true);
+					var letter:AlphaCharacter = acquireLetter();
 					letter.scale.x = scaleX;
 					letter.scale.y = scaleY;
 					letter.rowWidth = 0;
@@ -283,7 +330,7 @@ class Alphabet extends FlxSpriteGroup
 					xPos += letter.width + (letter.letterOffset[0] + off) * scale.x;
 					rowData[rows] = xPos;
 
-					add(letter);
+					attachLetter(letter);
 					letters.push(letter);
 				}
 			}
@@ -350,7 +397,7 @@ class Alphabet extends FlxSpriteGroup
 			}
 			consecutiveSpaces = 0;
 
-			var letter:AlphaCharacter = cast recycle(AlphaCharacter, true);
+			var letter:AlphaCharacter = acquireLetter();
 			letter.scale.x = scaleX;
 			letter.scale.y = scaleY;
 			letter.rowWidth = 0;
@@ -362,7 +409,7 @@ class Alphabet extends FlxSpriteGroup
 			xPos += letter.width; //the glyph box already carries the font's advance
 			rowData[rows] = xPos;
 
-			add(letter);
+			attachLetter(letter);
 			letters.push(letter);
 		}
 

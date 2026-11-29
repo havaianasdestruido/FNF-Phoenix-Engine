@@ -29,11 +29,11 @@ class DrawProbe extends FlxBasic
    * @param log Shared log array cleared between frames.
    * @param sortKey Optional sort key for `FlxTypedGroup.sort` checks.
    */
-  public function new(label:String, log:Array<String>, sortKey:Float = 0)
+  public function new(label:String = '', ?log:Array<String>, sortKey:Float = 0)
   {
     super();
     this.label = label;
-    this.log = log;
+    this.log = log != null ? log : [];
     this.sortKey = sortKey;
   }
 
@@ -411,6 +411,49 @@ class FlashGroupDrawOrderSpec
   }
   #end
 
+  /**
+   * Verifies grow-style `FlxTypedGroup.recycle` wrap-around cursor, lowest-`null`
+   * slot reuse on growth, factory-less `null` return, and `maxSize` rotation.
+   */
+  static function recycleCursorAndFreshPoolGrowthSemantics():Void
+  {
+    final pool = new FlxTypedGroup<DrawProbe>();
+    check(pool.recycle() == null, 'recycle without class or factory returns null');
+
+    final initial:Array<DrawProbe> = [];
+    for (_ in 0...6)
+      initial.push(pool.recycle(DrawProbe));
+    check(pool.length == 6 && pool.members.length == 6, 'warm-up grows pool to 6 unique instances');
+
+    // Kill non-contiguous slots (4, 1, 5) and recycle all 3 across cursor wrap-around.
+    initial[4].kill();
+    initial[1].kill();
+    initial[5].kill();
+    final r0 = pool.recycle(DrawProbe);
+    final r1 = pool.recycle(DrawProbe);
+    final r2 = pool.recycle(DrawProbe);
+    check(pool.length == 6, 'recycling 3 dead slots does not grow pool');
+    check(r0.exists && r1.exists && r2.exists, 'recycled slots are revived');
+    check(r0 != r1 && r1 != r2 && r0 != r2, 'wrap-around cursor visits distinct dead slots');
+
+    // Non-spliced remove creates null holes at 2 and 4; next growth must fill lowest null index (2) first.
+    pool.remove(initial[2], false);
+    pool.remove(initial[4], false);
+    final fill2 = pool.recycle(DrawProbe);
+    check(pool.members[2] == fill2 && pool.members[4] == null, 'pool growth fills lowest null hole first');
+    final fill4 = pool.recycle(DrawProbe);
+    check(pool.members[4] == fill4 && pool.length == 6, 'pool growth fills remaining null hole without growing length');
+
+    // Bounded maxSize rotating pool.
+    final ring = new FlxTypedGroup<DrawProbe>(3);
+    final a = ring.recycle(DrawProbe);
+    final b = ring.recycle(DrawProbe);
+    final c = ring.recycle(DrawProbe);
+    check(ring.length == 3, 'bounded pool reaches maxSize');
+    check(ring.recycle(DrawProbe) == a && ring.recycle(DrawProbe) == b && ring.recycle(DrawProbe) == c,
+      'bounded pool rotates in FIFO order at capacity');
+  }
+
   /** Runs all draw-order and stable-sort regression checks. */
   public static function main():Void
   {
@@ -418,6 +461,7 @@ class FlashGroupDrawOrderSpec
     strictTieBreakerDefeatsUnstableAvm2Qsort();
     nullHolesAndRenderOrderTransitionsRemainConsistent();
     groupSortAndArraySortPreserveEqualKeys();
+    recycleCursorAndFreshPoolGrowthSemantics();
     #if sys
     sourcePatchesStayWired();
     Sys.println('FlashGroupDrawOrderSpec: PASS');

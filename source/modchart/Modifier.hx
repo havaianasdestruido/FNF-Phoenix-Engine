@@ -38,9 +38,17 @@ class Modifier
 		return playfield.getPercent(name, player);
 	}
 
+	/**
+	 * Reads the base plus lane-suffixed percent (`name` + `name + lane`) for `player`.
+	 *
+	 * @param name Base modifier percent name.
+	 * @param lane Receptor lane index.
+	 * @param player Player side index.
+	 * @return Combined percent value.
+	 */
 	public inline function getPercentLane(name:String, lane:Int, player:Int):Float
 	{
-		return getPercent(name, player) + getPercent(name + lane, player);
+		return playfield.getPercentLane(name, lane, player);
 	}
 
 	public inline function setPercent(name:String, value:Float, player:Int = -1):Void

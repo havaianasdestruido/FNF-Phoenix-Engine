@@ -18,28 +18,84 @@ import shaders.CrossFade;
 class ChartingUIGrid
 {
   /**
+   * Returns (and lazily rebuilds when invalidated or resized) the cumulative
+   * section-step prefix table for `state._song.notes`.
+   *
+   * @param state Active chart editor state.
+   * @return Prefix step table for `O(1)` section-step and `O(log S)` section-index lookups.
+   */
+  static function ensureSectionPrefix(state:ChartingState):Array<Int>
+  {
+    final notes:Array<SwagSection> = state._song != null ? state._song.notes : null;
+    if (notes == null)
+    {
+      state.sectionStepPrefix = null;
+      state.sectionStepPrefixSource = null;
+      return [0];
+    }
+    var prefix:Array<Int> = state.sectionStepPrefix;
+    final curSec:Int = ChartingState.curSec;
+    final validCurrent:Bool = prefix != null
+      && state.sectionStepPrefixSource == notes
+      && prefix.length == notes.length + 1
+      && (curSec < 0 || curSec >= notes.length || (prefix[curSec + 1] - prefix[curSec]) == ChartingTiming.sectionStepCount(notes[curSec]));
+    if (!validCurrent)
+    {
+      prefix = ChartingTiming.buildSectionStepPrefix(cast notes);
+      state.sectionStepPrefix = prefix;
+      state.sectionStepPrefixSource = notes;
+    }
+    return prefix;
+  }
+
+  /**
    * Returns the absolute song time at a chart section boundary. The relative
    * overload keeps the existing callers concise; timing itself is calculated
    * from cumulative section steps and the current Conductor BPM map.
+   *
+   * @param state Active chart editor state.
+   * @param add Relative section offset from `ChartingState.curSec`.
+   * @return Section start time in milliseconds.
    */
   public static function sectionStartTime(state:ChartingState, add:Int = 0):Float
   {
     return sectionStartTimeAt(state, ChartingState.curSec + add);
   }
 
+  /**
+   * Returns the start time of `section` in `O(log B)` using the cached step prefix.
+   *
+   * @param state Active chart editor state.
+   * @param section Target section index.
+   * @return Section start time in milliseconds.
+   */
   public static function sectionStartTimeAt(state:ChartingState, section:Int):Float
   {
-    return ChartingTiming.sectionStartTime(cast state._song.notes, cast Conductor.bpmChangeMap, state._song.bpm, section);
+    return ChartingTiming.sectionStartTimeWithPrefix(ensureSectionPrefix(state), cast Conductor.bpmChangeMap, state._song.bpm, section);
   }
 
+  /**
+   * Returns the section containing playback `time` in `O(log B + log S)`.
+   *
+   * @param state Active chart editor state.
+   * @param time Playback time in milliseconds.
+   * @return Section index containing `time`.
+   */
   public static function sectionIndexAtTime(state:ChartingState, time:Float):Int
   {
-    return ChartingTiming.sectionIndexAtTime(cast state._song.notes, cast Conductor.bpmChangeMap, state._song.bpm, time);
+    return ChartingTiming.sectionIndexAtTimeWithPrefix(ensureSectionPrefix(state), cast Conductor.bpmChangeMap, state._song.bpm, time);
   }
 
+  /**
+   * Returns the duration of `section` in milliseconds in `O(log B)`.
+   *
+   * @param state Active chart editor state.
+   * @param section Target section index.
+   * @return Section duration in milliseconds.
+   */
   public static function sectionDuration(state:ChartingState, section:Int):Float
   {
-    return ChartingTiming.sectionDuration(cast state._song.notes, cast Conductor.bpmChangeMap, state._song.bpm, section);
+    return ChartingTiming.sectionDurationWithPrefix(ensureSectionPrefix(state), cast Conductor.bpmChangeMap, state._song.bpm, section);
   }
 
   public static function getSectionBeats(state:ChartingState, ?section:Null<Int> = null):Float
@@ -96,14 +152,24 @@ class ChartingUIGrid
     return sectionTop + sectionHeight * (strumTime / duration);
   }
 
+  /**
+   * Updates `state.strumLine.y` for the current Conductor position without
+   * recomputing `sectionDuration` twice.
+   *
+   * @param state Active chart editor state.
+   */
   public static function strumLineUpdateY(state:ChartingState)
   {
     var timeIntoSection:Float = Conductor.songPosition - sectionStartTime(state);
     var duration:Float = sectionDuration(state, ChartingState.curSec);
-    if (duration > 0) timeIntoSection = FlxMath.bound(timeIntoSection, 0, duration);
-    else timeIntoSection = 0;
-
-    state.strumLine.y = state.getYfromStrum(timeIntoSection);
+    if (duration > 0)
+    {
+      timeIntoSection = FlxMath.bound(timeIntoSection, 0, duration);
+      state.strumLine.y = state.gridBG.y + (timeIntoSection / duration) * state.gridBG.height;
+    } else
+    {
+      state.strumLine.y = state.gridBG.y;
+    }
   }
 
   public static function updateZoom(state:ChartingState)
@@ -202,7 +268,26 @@ class ChartingUIGrid
     state.lastGridBGHeight = Std.int(state.gridBG.height);
   }
 
+  /**
+   * Constructs and positions a rendered grid `Note` sprite for `i`.
+   *
+   * @param state Active chart editor state.
+   * @param i Raw chart note/event tuple.
+   * @param isNextSection Whether `i` belongs to `curSec + 1`.
+   * @return Configured `Note` sprite.
+   */
   public static function setupNoteData(state:ChartingState, i:Array<Dynamic>, isNextSection:Bool):Note
+  {
+    var sectionIndex:Int = ChartingState.curSec + (isNextSection ? 1 : 0);
+    var beats:Float = state.getSectionBeats(sectionIndex);
+    var sectionStart:Float = sectionStartTimeAt(state, sectionIndex);
+    var duration:Float = sectionDuration(state, sectionIndex);
+    var sectionTop:Float = state.gridBG.y + (isNextSection ? state.gridBG.height : 0);
+    return buildGridNote(state, i, isNextSection, beats, sectionStart, duration, sectionTop);
+  }
+
+  static function buildGridNote(state:ChartingState, i:Array<Dynamic>, isNextSection:Bool, beats:Float, sectionStart:Float, duration:Float,
+      sectionTop:Float):Note
   {
     var daNoteInfo = i[1];
     var daStrumTime = i[0];
@@ -254,11 +339,14 @@ class ChartingUIGrid
       }
     }
 
-    var sectionIndex:Int = ChartingState.curSec + (isNextSection ? 1 : 0);
-    var beats:Float = state.getSectionBeats(sectionIndex);
-    var sectionStart:Float = sectionStartTimeAt(state, sectionIndex);
-    var sectionTop:Float = state.gridBG.y + (isNextSection ? state.gridBG.height : 0);
-    note.y = state.getYfromStrumNotes(daStrumTime - sectionStart, beats, sectionIndex, sectionTop);
+    if (duration > 0)
+    {
+      var sectionHeight:Float = ChartingState.GRID_SIZE * beats * 4 * state.zoomList[state.curZoom];
+      note.y = sectionTop + sectionHeight * ((daStrumTime - sectionStart) / duration);
+    } else
+    {
+      note.y = sectionTop;
+    }
     if (note.y < -150) note.y = -150;
     return note;
   }
@@ -276,9 +364,22 @@ class ChartingUIGrid
     return retStr;
   }
 
+  /**
+   * Builds a sustain-tail sprite for `note` in `section`.
+   *
+   * @param state Active chart editor state.
+   * @param note Parent grid note sprite.
+   * @param section Section index containing `note`.
+   * @return Sustain bar sprite.
+   */
   public static function setupSusNote(state:ChartingState, note:Note, section:Int):FlxSprite
   {
-    var stepCrochet:Float = ChartingTiming.stepCrochetAtSection(cast state._song.notes, cast Conductor.bpmChangeMap, state._song.bpm, section);
+    var stepCrochet:Float = ChartingTiming.stepCrochetAtSectionWithPrefix(ensureSectionPrefix(state), cast Conductor.bpmChangeMap, state._song.bpm, section);
+    return buildSusSprite(state, note, stepCrochet);
+  }
+
+  static function buildSusSprite(state:ChartingState, note:Note, stepCrochet:Float):FlxSprite
+  {
     var height:Int = Math.floor((note.sustainLength / stepCrochet) * ChartingState.GRID_SIZE * state.zoomList[state.curZoom]
       + (ChartingState.GRID_SIZE * state.zoomList[state.curZoom])
       - ChartingState.GRID_SIZE / 2);
@@ -298,81 +399,112 @@ class ChartingUIGrid
     return spr;
   }
 
+  static function destroyAndClearGroup<T:flixel.FlxBasic>(group:flixel.group.FlxGroup.FlxTypedGroup<T>):Void
+  {
+    final members:Array<T> = group.members;
+    for (i in 0...members.length)
+    {
+      final member:T = members[i];
+      if (member != null)
+        member.destroy();
+    }
+    group.clear();
+  }
+
+  static function pruneEventNotes(group:flixel.group.FlxGroup.FlxTypedGroup<Note>):Void
+  {
+    final members:Array<Note> = group.members;
+    final len:Int = members.length;
+    var write:Int = 0;
+    var aliveCount:Int = 0;
+    for (read in 0...len)
+    {
+      final note:Note = members[read];
+      if (note != null && note.noteData == -1)
+      {
+        note.destroy();
+      } else
+      {
+        if (write != read)
+          members[write] = note;
+        if (note != null)
+          aliveCount++;
+        write++;
+      }
+    }
+    if (write < len)
+    {
+      members.resize(write);
+      @:privateAccess group.length = aliveCount;
+    }
+  }
+
+  /**
+   * Rebuilds the rendered note, sustain, note-type, and event sprites for the
+   * current (and optionally next) chart section in linear `O(N_rendered)` time.
+   *
+   * @param state Active chart editor state.
+   * @param andNext Whether to also rebuild `curSec + 1` preview sprites.
+   * @param onlyEvents Whether to refresh only event markers while keeping notes intact.
+   */
   public static function updateGrid(state:ChartingState, ?andNext:Bool = true, ?onlyEvents:Bool = false):Void
   {
-    state.curRenderedEventText.forEach(txt -> {
-      state.curRenderedEventText.remove(txt, true);
-      txt.destroy();
-    });
-    state.curRenderedNotes.forEach(note -> {
-      if (note.noteData == -1)
-      {
-        state.curRenderedNotes.remove(note, true);
-        note.destroy();
-      }
-    });
-    state.curRenderedEventText.clear();
-    if (andNext)
-    {
-      state.nextRenderedNotes.forEach(event -> {
-        if (event.noteData == -1)
-        {
-          state.nextRenderedNotes.remove(event, true);
-          event.destroy();
-        }
-      });
-    }
+    destroyAndClearGroup(state.curRenderedEventText);
     state.curRenderedSustains.clear();
+
+    final prefix:Array<Int> = ensureSectionPrefix(state);
+    final bpmMap:Array<Dynamic> = cast Conductor.bpmChangeMap;
+    final songBpm:Float = state._song.bpm;
+    final curSec:Int = ChartingState.curSec;
+    final curStart:Float = ChartingTiming.sectionStartTimeWithPrefix(prefix, bpmMap, songBpm, curSec);
+    final nextStart:Float = ChartingTiming.sectionStartTimeWithPrefix(prefix, bpmMap, songBpm, curSec + 1);
+    final curDuration:Float = curSec >= 0 && curSec < state._song.notes.length ? nextStart - curStart : 0;
+    final curBeats:Float = state.getSectionBeats(curSec);
+    final curTop:Float = state.gridBG.y;
+
     var noteCap:Int = ClientPrefs.maxNotes;
     var totalGridNotes:Int = 0;
     var shownGridNotes:Int = 0;
-    if (!onlyEvents)
+    if (onlyEvents)
     {
-      // classic fnf styled grid updating
-      while (state.curRenderedNotes.length > 0)
+      pruneEventNotes(state.curRenderedNotes);
+      if (andNext)
+        pruneEventNotes(state.nextRenderedNotes);
+    } else
+    {
+      // Destroy any rendered event notes before clearing the current section's note group in O(N).
+      final curMembers:Array<Note> = state.curRenderedNotes.members;
+      for (idx in 0...curMembers.length)
       {
-        state.curRenderedNotes.remove(state.curRenderedNotes.members[0], true);
-      }
-
-      while (state.curRenderedSustains.length > 0)
-      {
-        state.curRenderedSustains.remove(state.curRenderedSustains.members[0], true);
+        final existing:Note = curMembers[idx];
+        if (existing != null && existing.noteData == -1)
+          existing.destroy();
       }
       state.curRenderedNotes.clear();
-      state.curRenderedSustains.clear();
-      state.curRenderedNoteType.forEach(txt -> {
-        state.curRenderedNoteType.remove(txt, true);
-        txt.destroy();
-      });
-      state.curRenderedNoteType.clear();
-      // Why did i remove this?
+      destroyAndClearGroup(state.curRenderedNoteType);
       if (andNext)
       {
-        state.nextRenderedNotes.forEach(TheNoteThatShouldBeKilledBecauseWeDontNeedIt -> {
-          state.nextRenderedNotes.remove(TheNoteThatShouldBeKilledBecauseWeDontNeedIt, true);
-          TheNoteThatShouldBeKilledBecauseWeDontNeedIt.destroy();
-        });
-        state.nextRenderedNotes.clear();
+        destroyAndClearGroup(state.nextRenderedNotes);
         state.nextRenderedSustains.clear();
       }
 
-      if (state._song.notes[ChartingState.curSec] != null)
+      if (state._song.notes[curSec] != null)
       {
-        totalGridNotes += state._song.notes[ChartingState.curSec].sectionNotes.length;
-        var currentStepCrochet:Float = ChartingTiming.stepCrochetAtSection(cast state._song.notes, cast Conductor.bpmChangeMap,
-          state._song.bpm, ChartingState.curSec);
+        final curSection:SwagSection = state._song.notes[curSec];
+        totalGridNotes += curSection.sectionNotes.length;
+        var currentStepCrochet:Float = ChartingTiming.stepCrochetAtSectionWithPrefix(prefix, bpmMap, songBpm, curSec);
         if (currentStepCrochet > 0) Conductor.changeBPM(15000 / currentStepCrochet);
 
         // CURRENT SECTION
-        for (i in state._song.notes[ChartingState.curSec].sectionNotes)
+        for (i in curSection.sectionNotes)
         {
           if (noteCap > 0 && shownGridNotes >= noteCap) break;
-          var note:Note = state.setupNoteData(i, false);
+          var note:Note = buildGridNote(state, i, false, curBeats, curStart, curDuration, curTop);
           state.curRenderedNotes.add(note);
           shownGridNotes++;
           if (note.sustainLength > 0)
           {
-            state.curRenderedSustains.add(state.setupSusNote(note, ChartingState.curSec));
+            state.curRenderedSustains.add(buildSusSprite(state, note, currentStepCrochet));
           }
 
           if (i[3] != null && note.noteType != null && note.noteType.length > 0)
@@ -389,20 +521,20 @@ class ChartingUIGrid
             state.curRenderedNoteType.add(daText);
             daText.sprTracker = note;
           }
-          note.mustPress = state._song.notes[ChartingState.curSec].mustHitSection;
+          note.mustPress = curSection.mustHitSection;
           if (i[1] > 3) note.mustPress = !note.mustPress;
         }
       }
     }
 
     // CURRENT EVENTS
-    var startThing:Float = state.sectionStartTime();
-    var endThing:Float = state.sectionStartTime(1);
+    var startThing:Float = curStart;
+    var endThing:Float = nextStart;
     for (i in state._song.events)
     {
       if (endThing > i[0] && i[0] >= startThing)
       {
-        var note:Note = state.setupNoteData(i, false);
+        var note:Note = buildGridNote(state, i, false, curBeats, curStart, curDuration, curTop);
         state.curRenderedNotes.add(note);
 
         var text:String = 'Event: ' + note.eventName + ' (' + Math.floor(note.strumTime) + ' ms)' + '\nValue 1: ' + note.eventVal1 + '\nValue 2: '
@@ -416,41 +548,42 @@ class ChartingUIGrid
         if (note.eventLength > 1) daText.yAdd += 8;
         state.curRenderedEventText.add(daText);
         daText.sprTracker = note;
-        // trace('test: ' + i[0], 'startThing: ' + startThing, 'endThing: ' + endThing);
       }
     }
 
     if (andNext)
     {
-      if (!onlyEvents)
+      final afterNextStart:Float = ChartingTiming.sectionStartTimeWithPrefix(prefix, bpmMap, songBpm, curSec + 2);
+      final hasValidNext:Bool = curSec + 1 >= 0 && curSec + 1 < state._song.notes.length;
+      final nextDuration:Float = hasValidNext ? afterNextStart - nextStart : 0;
+      final nextBeats:Float = state.getSectionBeats(curSec + 1);
+      final nextTop:Float = state.gridBG.y + state.gridBG.height;
+
+      if (!onlyEvents && curSec < state._song.notes.length - 1)
       {
-        // NEXT SECTION, which shouldnt even update if you're in the current section
-        if (ChartingState.curSec < state._song.notes.length - 1)
+        final nextSection:SwagSection = state._song.notes[curSec + 1];
+        final nextStepCrochet:Float = ChartingTiming.stepCrochetAtSectionWithPrefix(prefix, bpmMap, songBpm, curSec + 1);
+        totalGridNotes += nextSection.sectionNotes.length;
+        for (i in nextSection.sectionNotes)
         {
-          totalGridNotes += state._song.notes[ChartingState.curSec + 1].sectionNotes.length;
-          for (i in state._song.notes[ChartingState.curSec + 1].sectionNotes)
+          if (noteCap > 0 && shownGridNotes >= noteCap) break;
+          var note:Note = buildGridNote(state, i, true, nextBeats, nextStart, nextDuration, nextTop);
+          note.alpha = 0.6;
+          state.nextRenderedNotes.add(note);
+          shownGridNotes++;
+          if (note.sustainLength > 0)
           {
-            if (noteCap > 0 && shownGridNotes >= noteCap) break;
-            var note:Note = state.setupNoteData(i, true);
-            note.alpha = 0.6;
-            state.nextRenderedNotes.add(note);
-            shownGridNotes++;
-            if (note.sustainLength > 0)
-            {
-              state.nextRenderedSustains.add(state.setupSusNote(note, ChartingState.curSec + 1));
-            }
+            state.nextRenderedSustains.add(buildSusSprite(state, note, nextStepCrochet));
           }
         }
       }
 
       // NEXT EVENTS
-      var startThing:Float = state.sectionStartTime(1);
-      var endThing:Float = state.sectionStartTime(2);
       for (i in state._song.events)
       {
-        if (endThing > i[0] && i[0] >= startThing)
+        if (afterNextStart > i[0] && i[0] >= nextStart)
         {
-          var note:Note = state.setupNoteData(i, true);
+          var note:Note = buildGridNote(state, i, true, nextBeats, nextStart, nextDuration, nextTop);
           note.alpha = 0.6;
           state.nextRenderedNotes.add(note);
         }

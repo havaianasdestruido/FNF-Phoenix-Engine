@@ -24,6 +24,29 @@ import play.helpers.PlayStateRating;
 @:access(backend.MusicBeatState)
 class PlayStateNotes
 {
+	static var cachedHitsoundImageKey:String = null;
+	static var cachedHitsoundImageExists:Bool = false;
+
+	static function hasHitsoundImage(key:String):Bool
+	{
+		if (key == null || key.length == 0) return false;
+		if (key == cachedHitsoundImageKey) return cachedHitsoundImageExists;
+		cachedHitsoundImageKey = key;
+		#if sys
+		cachedHitsoundImageExists = FileSystem.exists('assets/shared/images/' + key + '.png') || (#if MODS_ALLOWED FileSystem.exists(Paths.modFolders('images/' + key + '.png')) #else false #end);
+		#else
+		cachedHitsoundImageExists = OpenFlAssets.exists('assets/shared/images/' + key + '.png');
+		#end
+		return cachedHitsoundImageExists;
+	}
+
+	/**
+	 * Processes a missed note (or off-screen pass) and notifies active scripts.
+	 *
+	 * @param state Active `PlayState`.
+	 * @param daNote Live missed `Note` instance (`null` for pre-skipped notes).
+	 * @param daNoteAlt Preloaded chart note when skipped before spawning.
+	 */
 	public static function noteMiss(state:PlayState, daNote:Note = null, daNoteAlt:PreloadedChartNote = null):Void { //You didn't hit the key and let it go offscreen, also used by Hurt Notes
 		if (daNote != null)
 		{
@@ -88,7 +111,7 @@ class PlayStateNotes
 
 			state.stagesFunc(function(stage:BaseStage) stage.noteMiss(daNote));
 			if (state.hasActiveScripts()) {
-				var noteIndex = (daNote.isSustainNote ? state.sustainNotes : state.notes).members.indexOf(daNote);
+				var noteIndex = PlayStateNoteHelpers.resolveNoteIndex(daNote.isSustainNote ? state.sustainNotes : state.notes, daNote);
 				state.callOnLuas('noteMiss', [noteIndex, daNote.noteData, daNote.noteType, daNote.isSustainNote]);
 			}
 			if ((ClientPrefs.missRating || ClientPrefs.doidoMisses) && ClientPrefs.ratingPopups) PlayStateRating.popUpScore(state, daNote, true);
@@ -182,6 +205,12 @@ class PlayStateNotes
 		if (!state.boyfriend.stunned && ClientPrefs.doidoMisses && ClientPrefs.ratingPopups) PlayStateRating.popUpScore(state, null, true);
 	}
 
+	/**
+	 * Spawns upcoming chart notes into `state.notes` / `state.sustainNotes` from
+	 * their object pools and notifies active scripts.
+	 *
+	 * @param state Active `PlayState`.
+	 */
 	public static function spawnNotes(state:PlayState)
 	{
 		if (state.unspawnNotes[state.notesAddedCount] != null)
@@ -189,7 +218,6 @@ class PlayStateNotes
 			//notesAddedCount = 0;
 			state.NOTE_SPAWN_TIME = (ClientPrefs.dynamicSpawnTime ? (1600 / state.songSpeed) : 1600 * ClientPrefs.noteSpawnTime);
 			state.targetNote = state.unspawnNotes[state.notesAddedCount];
-			state.limitNC = (state.notes.countLiving() + state.sustainNotes.countLiving());
 
 			if (state.targetNote != null && !state.targetNote.wasHit)
 			{
@@ -203,20 +231,42 @@ class PlayStateNotes
 					if (state.skippedCount > state.maxSkipped) state.maxSkipped = state.skippedCount;
 				}
 			}
-			if (ClientPrefs.showNotes || !ClientPrefs.showNotes && !state.cpuControlled)
+			if ((ClientPrefs.showNotes || !ClientPrefs.showNotes && !state.cpuControlled)
+				&& state.targetNote != null
+				&& state.targetNote.strumTime - Conductor.songPosition < (state.NOTE_SPAWN_TIME / state.targetNote.multSpeed))
 			{
+				final liveNotesRaw:Int = state.notes.countLiving();
+				final liveSustainsRaw:Int = state.sustainNotes.countLiving();
+				state.limitNC = liveNotesRaw + liveSustainsRaw;
+				var liveNotes:Int = liveNotesRaw < 0 ? 0 : liveNotesRaw;
+				var liveSustains:Int = liveSustainsRaw < 0 ? 0 : liveSustainsRaw;
+
 				while (state.limitNC < state.noteLimit && state.targetNote.strumTime - Conductor.songPosition < (state.NOTE_SPAWN_TIME / state.targetNote.multSpeed)) {
 					// Notes and sustains come out of their group pool: recycle() only
 					// grows the group when it has to construct, so the size delta is a
 					// pool miss. (#88)
-					final poolGroup:FlxTypedGroup<Note> = state.targetNote.isSustainNote ? state.sustainNotes : state.notes;
-					final poolSize:Int = poolGroup.length;
-					state.spawnedNote = poolGroup.recycle(Note);
-					PoolStats.spawn(state.targetNote.isSustainNote ? PoolStats.SUSTAIN : PoolStats.NOTE, poolGroup.length == poolSize);
+					final isSustain:Bool = state.targetNote.isSustainNote;
+					final poolGroup:FlxTypedGroup<Note> = isSustain ? state.sustainNotes : state.notes;
+					final runSpawnScripts:Bool = !ClientPrefs.noSpawnFunc && state.hasActiveScripts();
+					final liveInGroup:Int = isSustain ? liveSustains : liveNotes;
+					if (!runSpawnScripts && poolGroup.maxSize <= 0 && liveInGroup == poolGroup.members.length)
+					{
+						final fresh:Note = new Note();
+						fresh.poolIndex = poolGroup.members.length;
+						state.spawnedNote = @:privateAccess poolGroup.addFreshInstance(fresh, -1);
+						PoolStats.spawn(isSustain ? PoolStats.SUSTAIN : PoolStats.NOTE, false);
+					}
+					else
+					{
+						final poolSize:Int = poolGroup.length;
+						state.spawnedNote = poolGroup.recycle(Note);
+						PoolStats.spawn(isSustain ? PoolStats.SUSTAIN : PoolStats.NOTE, poolGroup.length == poolSize);
+					}
+					if (isSustain) liveSustains++; else liveNotes++;
 					state.spawnedNote.setupNoteData(state.targetNote);
 
-					if (!ClientPrefs.noSpawnFunc && state.hasActiveScripts()) {
-						var noteIndex = (!state.spawnedNote.isSustainNote ? state.notes.members.indexOf(state.spawnedNote) : state.sustainNotes.members.indexOf(state.spawnedNote));
+					if (runSpawnScripts) {
+						var noteIndex = PlayStateNoteHelpers.resolveNoteIndex(poolGroup, state.spawnedNote);
 						state.callOnLuas('onSpawnNote', [noteIndex, state.targetNote.noteData, state.targetNote.noteType, state.targetNote.isSustainNote, state.targetNote.strumTime]); // #44: documented 5th arg
 					}
 					state.notesAddedCount++; state.limitNC++;
@@ -264,6 +314,13 @@ class PlayStateNotes
 		}
 	}
 
+	/**
+	 * Processes a judged player note hit (or pre-skipped chart note) and dispatches script/stage hooks.
+	 *
+	 * @param state Active `PlayState`.
+	 * @param note Live `Note` instance (`null` when skipped before spawning).
+	 * @param noteAlt Preloaded chart note when skipped before spawning.
+	 */
 	public static function goodNoteHit(state:PlayState, note:Note, noteAlt:PreloadedChartNote = null):Void
 	{
 		if (note != null)
@@ -286,12 +343,7 @@ class PlayStateNotes
 					state.hitsound.play(true);
 					state.hitsound.pitch = state.playbackRate;
 				}
-				#if sys
-				var hitsoundImageExists = FileSystem.exists('assets/shared/images/' + state.hitsoundImageToLoad + '.png') || (#if MODS_ALLOWED FileSystem.exists(Paths.modFolders('images/' + state.hitsoundImageToLoad + '.png')) #else false #end);
-				#else
-				var hitsoundImageExists = OpenFlAssets.exists('assets/shared/images/' + state.hitsoundImageToLoad + '.png');
-				#end
-				if (hitsoundImageExists && state.hitImagesFrame < 4)
+				if (state.hitImagesFrame < 4 && hasHitsoundImage(state.hitsoundImageToLoad))
 				{
 					state.hitImagesFrame++;
 					state.hitsoundImage = new FlxSprite().loadGraphic(Paths.image(state.hitsoundImageToLoad));
@@ -468,7 +520,7 @@ class PlayStateNotes
 					// Mic'd Up!-style timing for scripts: `"early"`, `"late"` or `""`.
 					state.setOnLuas('hitTiming', note.hitTiming);
 					state.setOnLuas('noteDiff', state.noteTimingDiff);
-					var noteIndex = (note.isSustainNote ? state.sustainNotes : state.notes).members.indexOf(note);
+					var noteIndex = PlayStateNoteHelpers.resolveNoteIndex(note.isSustainNote ? state.sustainNotes : state.notes, note);
 					state.callOnLuas((state.oppTrigger ? 'opponentNoteHit' : 'goodNoteHit'), [noteIndex, Math.abs(note.noteData), note.noteType, note.isSustainNote]);
 				}
 				state.stagesFunc(function(stage:BaseStage) (state.oppTrigger ? stage.opponentNoteHit(note) : stage.goodNoteHit(note)));
@@ -532,6 +584,13 @@ class PlayStateNotes
 		return;
 	}
 
+	/**
+	 * Processes an opponent note hit (or pre-skipped opponent note) and dispatches script/stage hooks.
+	 *
+	 * @param state Active `PlayState`.
+	 * @param daNote Live opponent `Note` instance (`null` when skipped before spawning).
+	 * @param noteAlt Preloaded chart note when skipped before spawning.
+	 */
 	public static function opponentNoteHit(state:PlayState, daNote:Note, noteAlt:PreloadedChartNote = null):Void
 	{
 		if (daNote != null)
@@ -642,7 +701,7 @@ class PlayStateNotes
 			if (!ClientPrefs.noHitFuncs)
 			{
 				if (state.hasActiveScripts()) {
-					var noteIndex = (daNote.isSustainNote ? state.sustainNotes : state.notes).members.indexOf(daNote);
+					var noteIndex = PlayStateNoteHelpers.resolveNoteIndex(daNote.isSustainNote ? state.sustainNotes : state.notes, daNote);
 					state.callOnLuas((!PlayState.opponentChart ? 'opponentNoteHit' : 'goodNoteHit'), [noteIndex, Math.abs(daNote.noteData), daNote.noteType, daNote.isSustainNote]);
 				}
 				state.stagesFunc(function(stage:BaseStage) (!PlayState.opponentChart ? stage.opponentNoteHit(daNote) : stage.goodNoteHit(daNote)));

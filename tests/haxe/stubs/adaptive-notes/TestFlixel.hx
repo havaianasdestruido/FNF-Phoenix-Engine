@@ -19,9 +19,10 @@ class FlxTypedGroup<T>
   public var length(get, never):Int;
   function get_length():Int return members.length;
   public function new() {}
-  public function add(item:T):T { members.push(item); return item; }
+  public function add(item:T):T { if (members.indexOf(item) < 0) members.push(item); return item; }
   public function remove(item:T, splice:Bool):T { members.remove(item); return item; }
-  public function recycle(cls:Class<T>):T return Type.createInstance(cls, []);
+  public function clear():Void members.resize(0);
+  public function recycle(cls:Class<T>):T { final inst:T = Type.createInstance(cls, []); add(inst); return inst; }
 }
 class FlxG
 {
