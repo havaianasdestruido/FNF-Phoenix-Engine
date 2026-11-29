@@ -1272,9 +1272,15 @@ class ChartingState extends MusicBeatState
     return ChartingTiming.timeAtStep(cast Conductor.bpmChangeMap, _song.bpm, beat * 4);
   }
 
+  /** Cached cumulative section-step prefix table invalidated when the BPM/section map rebuilds. */
+  var sectionStepPrefix:Array<Int> = null;
+  var sectionStepPrefixSource:Array<SwagSection> = null;
+
   /** Rebuilds the conductor timeline after a chart's BPM or section length changes. */
   public function rebuildBPMMap():Void
   {
+    sectionStepPrefix = null;
+    sectionStepPrefixSource = null;
     if (_song != null) Conductor.mapBPMChanges(_song);
   }
 
@@ -2145,9 +2151,6 @@ class ChartingState extends MusicBeatState
       if (blah1 != lastSecBeats || blah2 != lastSecBeatsNext)
       {
         reloadGridLayer();
-      } else
-      {
-        if (updateTheGridBITCH) updateGrid();
       }
       updateSectionUI();
     } else

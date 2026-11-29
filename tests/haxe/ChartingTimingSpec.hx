@@ -98,6 +98,68 @@ class ChartingTimingSpec
     equal(ChartingTiming.sectionStepCount({sectionBeats: null}), 16, 'missing section length');
     equal(ChartingTiming.sectionStepCount({sectionBeats: 0}), 16, 'zero section length');
 
+    // Prefix-table helpers match direct linear section timing across empty, boundary, zero-step, and large multi-BPM charts.
+    final emptyPrefix:Array<Int> = ChartingTiming.buildSectionStepPrefix([]);
+    equal(ChartingTiming.sectionStartStepWithPrefix(emptyPrefix, 0), 0, 'empty prefix start step');
+    equal(ChartingTiming.sectionIndexAtStepWithPrefix(emptyPrefix, 10), 0, 'empty prefix section index');
+    near(ChartingTiming.sectionDurationWithPrefix(emptyPrefix, [], 120, 0), 0, 'empty prefix duration');
+
+    final denseSections:Array<SwagSection> = [];
+    for (i in 0...64)
+    {
+      denseSections.push({
+        sectionBeats: (i % 5 == 0) ? 0.01 : ((i % 3 == 0) ? 3 : 4),
+        changeBPM: (i % 4 == 0),
+        bpm: 95 + (i * 3)
+      });
+    }
+    Conductor.mapBPMChanges({bpm: 125, notes: denseSections});
+    final denseBpm:Array<Dynamic> = cast Conductor.bpmChangeMap;
+    final densePrefix:Array<Int> = ChartingTiming.buildSectionStepPrefix(cast denseSections);
+    for (sec in -2...68)
+    {
+      equal(
+        ChartingTiming.sectionStartStepWithPrefix(densePrefix, sec),
+        ChartingTiming.sectionStartStep(cast denseSections, sec),
+        'prefix start step parity at $sec'
+      );
+      near(
+        ChartingTiming.sectionStartTimeWithPrefix(densePrefix, denseBpm, 125, sec),
+        ChartingTiming.sectionStartTime(cast denseSections, denseBpm, 125, sec),
+        'prefix start time parity at $sec'
+      );
+      near(
+        ChartingTiming.sectionDurationWithPrefix(densePrefix, denseBpm, 125, sec),
+        ChartingTiming.sectionDuration(cast denseSections, denseBpm, 125, sec),
+        'prefix duration parity at $sec'
+      );
+      near(
+        ChartingTiming.stepCrochetAtSectionWithPrefix(densePrefix, denseBpm, 125, sec),
+        ChartingTiming.stepCrochetAtSection(cast denseSections, denseBpm, 125, sec),
+        'prefix stepCrochet parity at $sec'
+      );
+    }
+    for (probe in [-5.0, 0.0, 0.5, 15.999, 16.0, 16.001, 200.0, 9999.0, Math.NaN])
+    {
+      equal(
+        ChartingTiming.sectionIndexAtStepWithPrefix(densePrefix, probe),
+        ChartingTiming.sectionIndexAtStep(cast denseSections, probe),
+        'prefix sectionIndexAtStep parity at $probe'
+      );
+    }
+
+    // Duplicate-step / duplicate-time BPM entries pick the rightmost change, and null entries fall back safely.
+    final duplicateChanges:Array<Dynamic> = [
+      {stepTime: 0, songTime: 0, bpm: 100, stepCrochet: 150.0},
+      {stepTime: 16, songTime: 2400, bpm: 150, stepCrochet: 100.0},
+      {stepTime: 16, songTime: 2400, bpm: 200, stepCrochet: 75.0}
+    ];
+    near(ChartingTiming.timeAtStep(duplicateChanges, 100, 20), 2700.0, 'rightmost tie-break on duplicate stepTime');
+    near(ChartingTiming.stepAtTime(duplicateChanges, 100, 2700.0), 20.0, 'rightmost tie-break on duplicate songTime');
+    final sparseNullChanges:Array<Dynamic> = [null, {stepTime: 16, songTime: 2400, bpm: 200, stepCrochet: 75.0}];
+    near(ChartingTiming.timeAtStep(sparseNullChanges, 100, 20), 2700.0, 'null entry fallback in timeAtStep');
+    near(ChartingTiming.stepAtTime(sparseNullChanges, 100, 2700.0), 20.0, 'null entry fallback in stepAtTime');
+
     trace('ChartingTimingSpec passed');
   }
 }
