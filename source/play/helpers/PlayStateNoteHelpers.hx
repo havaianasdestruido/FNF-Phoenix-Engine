@@ -56,6 +56,38 @@ class PlayStateNoteHelpers
 		#else
 		group.members.sort(comparator);
 		#end
+		final members:Array<Note> = group.members;
+		for (i in 0...members.length)
+		{
+			final note:Note = members[i];
+			if (note != null) note.poolIndex = i;
+		}
+	}
+
+	/**
+	 * Resolves `note`'s index inside `group.members` in `O(1)` using its cached
+	 * `poolIndex` (falling back to `members.indexOf` if external mutation moved it).
+	 *
+	 * @param group Owning note or sustain group.
+	 * @param note Target note instance.
+	 * @return Zero-based index in `group.members`, or `-1` when absent.
+	 */
+	public static function resolveNoteIndex(group:FlxTypedGroup<Note>, note:Note):Int
+	{
+		if (group == null || note == null) return -1;
+		final members:Array<Note> = group.members;
+		final len:Int = members.length;
+		final cached:Int = note.poolIndex;
+		if (cached >= 0 && cached < len && members[cached] == note)
+			return cached;
+		if (len > 0 && members[len - 1] == note)
+		{
+			note.poolIndex = len - 1;
+			return len - 1;
+		}
+		final found:Int = members.indexOf(note);
+		note.poolIndex = found;
+		return found;
 	}
 
 	public static function addBehindGF(state:PlayState, obj:FlxObject)
@@ -109,20 +141,23 @@ class PlayStateNoteHelpers
 		//eventNotes = [];
 	}
 
+	/** Destroys and clears every note in `group` in a single `O(N)` pass. */
 	static function killNoteGroup(group:FlxTypedGroup<Note>)
 	{
 		if (group == null) return;
-		while (group.length > 0)
+		final members:Array<Note> = group.members;
+		for (i in 0...members.length)
 		{
-			final daNote:Note = group.members[0];
+			final daNote:Note = members[i];
 			if (daNote != null)
 			{
 				daNote.pendingKill = false;
+				daNote.poolIndex = -1;
 				if (daNote.exists) PoolStats.release(daNote.isSustainNote ? PoolStats.SUSTAIN : PoolStats.NOTE);
+				daNote.destroy();
 			}
-			group.remove(daNote, true);
-			if (daNote != null) daNote.destroy();
 		}
+		group.clear();
 	}
 
 	/** Remove destroyed notes from the queue without disturbing still-live entries. */
@@ -200,6 +235,13 @@ class PlayStateNoteHelpers
 		}
 	}
 
+	/**
+	 * Spawns a sustain hold splash from `state.grpHoldSplashes` without a
+	 * redundant `group.add` duplicate scan after `recycle`.
+	 *
+	 * @param state Active `PlayState`.
+	 * @param note Sustain note receiving the hold splash.
+	 */
 	public static function spawnHoldSplash(state:PlayState, note:Note) {
 		if (state.adaptiveSplashesDisabled) return;
 		final group:FlxTypedGroup<SustainSplash> = state.grpHoldSplashes;
@@ -209,7 +251,6 @@ class PlayStateNoteHelpers
 		PoolStats.spawn(PoolStats.HOLD_SPLASH, group.length == pooled);
 		splash.setupSusSplash((note.mustPress ? state.playerStrums : state.opponentStrums).members[note.noteData], note, state.playbackRate);
 		note.noteHoldSplash = splash;
-		group.add(splash);
 	}
 
 	public static function spawnNoteSplashOnNote(state:PlayState, isDad:Bool, note:Note) {
@@ -221,6 +262,16 @@ class PlayStateNoteHelpers
 		}
 	}
 
+	/**
+	 * Spawns a tap note splash from `state.grpNoteSplashes` without a redundant
+	 * `group.add` duplicate scan after `recycle`.
+	 *
+	 * @param state Active `PlayState`.
+	 * @param x Target X coordinate.
+	 * @param y Target Y coordinate.
+	 * @param data Lane index.
+	 * @param note Optional source note.
+	 */
 	public static function spawnNoteSplash(state:PlayState, x:Float, y:Float, data:Int, ?note:Note = null) {
 		if (state.adaptiveSplashesDisabled) return;
 		final group:FlxTypedGroup<NoteSplash> = state.grpNoteSplashes;
@@ -228,7 +279,6 @@ class PlayStateNoteHelpers
 		var splash:NoteSplash = group.recycle(NoteSplash);
 		PoolStats.spawn(PoolStats.NOTE_SPLASH, group.length == pooled);
 		splash.setupNoteSplash(x, y, data, note);
-		group.add(splash);
 	}
 
 	/**

@@ -123,6 +123,13 @@ class FlxTypedGroup<T:FlxBasic> extends FlxBasic
 	 */
 	@:noCompletion
 	var _marker:Int = 0;
+
+	/**
+	 * Advancing wrap-around cursor for grow-style `recycle()` (`maxSize <= 0`) so
+	 * spawning `k` pooled objects in a burst scans `O(M + k)` instead of `O(k * M)`.
+	 */
+	@:noCompletion
+	var _recycleCursor:Int = 0;
 	
 
 	#if !FLX_NO_RENDER_ORDER
@@ -391,6 +398,42 @@ class FlxTypedGroup<T:FlxBasic> extends FlxBasic
 	}
 
 	/**
+	 * Places a newly constructed `basic` instance (known not to already reside in
+	 * `members`) into `nullIndex` when `>= 0` or appends it in `O(1)` without
+	 * scanning `members.indexOf` or `getFirstNull`.
+	 *
+	 * @param   basic      Freshly constructed member instance.
+	 * @param   nullIndex  Known first `null` slot in `members`, or `-1` when none exists.
+	 * @return  The added `basic` instance, or `null` when `basic` is `null`.
+	 */
+	@:noCompletion
+	public function addFreshInstance(basic:T, nullIndex:Int = -1):T
+	{
+		if (basic == null)
+		{
+			FlxG.log.warn("Cannot add a `null` object to a FlxGroup.");
+			return null;
+		}
+
+		if (nullIndex != -1)
+		{
+			members[nullIndex] = basic;
+			if (nullIndex >= length)
+				length = nullIndex + 1;
+			onMemberAdd(basic);
+			return basic;
+		}
+
+		if (maxSize > 0 && length >= maxSize)
+			return basic;
+
+		members.push(basic);
+		length++;
+		onMemberAdd(basic);
+		return basic;
+	}
+
+	/**
 	 * Recycling is designed to help you reuse game objects without always re-allocating or "newing" them.
 	 * It behaves differently depending on whether `maxSize` equals `0` or is bigger than `0`.
 	 *
@@ -417,23 +460,18 @@ class FlxTypedGroup<T:FlxBasic> extends FlxBasic
 	 */
 	public function recycle(?objectClass:Class<T>, ?objectFactory:Void->T, force = false, revive = true):T
 	{
-		inline function createObject():T
-		{
-			if (objectFactory != null)
-				return add(objectFactory());
-			
-			if (objectClass != null)
-				return add(Type.createInstance(objectClass, []));
-			
-			return null;
-		}
-		
 		// rotated recycling
 		if (maxSize > 0)
 		{
 			// create new instance
 			if (length < maxSize)
-				return createObject();
+			{
+				if (objectFactory != null)
+					return add(objectFactory());
+				if (objectClass != null)
+					return addFreshInstance(Type.createInstance(objectClass, []), getFirstNull());
+				return null;
+			}
 			
 			// get the next member if at capacity
 			final basic = members[_marker++];
@@ -447,17 +485,72 @@ class FlxTypedGroup<T:FlxBasic> extends FlxBasic
 			return cast basic;
 		}
 		
-		// grow-style recycling - grab a basic with exists == false or create a new one
-		final basic = getFirstAvailable(objectClass, force);
-
-		if (basic != null)
+		// grow-style recycling - scan from `_recycleCursor` with wrap-around so burst spawns run in O(M + k)
+		final memberCount:Int = members.length;
+		var firstNull:Int = -1;
+		if (memberCount > 0)
 		{
-			if (revive)
-				basic.revive();
-			return cast basic;
+			var start:Int = _recycleCursor;
+			if (start < 0 || start >= memberCount)
+				start = 0;
+			final targetClassName:String = (force && objectClass != null) ? Type.getClassName(objectClass) : null;
+
+			var i:Int = start;
+			while (i < memberCount)
+			{
+				final basic:T = members[i];
+				if (basic == null)
+				{
+					if (firstNull < 0)
+						firstNull = i;
+				}
+				else if (!basic.exists && (objectClass == null || Std.isOfType(basic, objectClass)))
+				{
+					if (targetClassName == null || Type.getClassName(Type.getClass(basic)) == targetClassName)
+					{
+						_recycleCursor = i + 1;
+						if (revive)
+							basic.revive();
+						return basic;
+					}
+				}
+				i++;
+			}
+
+			i = 0;
+			while (i < start)
+			{
+				final basic:T = members[i];
+				if (basic == null)
+				{
+					if (firstNull < 0 || i < firstNull)
+						firstNull = i;
+				}
+				else if (!basic.exists && (objectClass == null || Std.isOfType(basic, objectClass)))
+				{
+					if (targetClassName == null || Type.getClassName(Type.getClass(basic)) == targetClassName)
+					{
+						_recycleCursor = i + 1;
+						if (revive)
+							basic.revive();
+						return basic;
+					}
+				}
+				i++;
+			}
 		}
 
-		return createObject();
+		if (objectFactory != null)
+			return add(objectFactory());
+
+		if (objectClass != null)
+		{
+			final created:T = Type.createInstance(objectClass, []);
+			_recycleCursor = firstNull >= 0 ? firstNull + 1 : memberCount + 1;
+			return addFreshInstance(created, firstNull);
+		}
+
+		return null;
 	}
 
 	/**
@@ -791,6 +884,7 @@ class FlxTypedGroup<T:FlxBasic> extends FlxBasic
 	public function clear():Void
 	{
 		length = 0;
+		_recycleCursor = 0;
 
 		if (_memberRemoved != null)
 		{

@@ -218,7 +218,6 @@ class PlayStateRating
 				PoolStats.spawn(PoolStats.POPUP, state.popUpGroup.length == pooled);
 				state.rating.setupRating(state.pixelRatingPrefix + state.daRating.image + state.pixelRatingSuffix);
 				state.rating.alphaTween();
-				state.popUpGroup.insert(0, state.rating);
 			}
 
 			// Early/Late label (Mic'd Up! port). Only meaningful next to a rating
@@ -241,7 +240,6 @@ class PlayStateRating
 					state.numScore.setupNumber(state.pixelRatingPrefix + 'num' + i + state.pixelRatingSuffix, daLoop, tempComboAlt);
 					state.numScore.color = MissCounter.color(popupCombo, ClientPrefs.doidoMisses, miss);
 					state.numScore.alphaTween(true);
-					state.popUpGroup.insert(0, state.numScore);
 				}
 			}
 
@@ -305,7 +303,6 @@ class PlayStateRating
 		final anchor:Popup = (state.rating != null && state.rating.exists && state.rating.visible) ? state.rating : null;
 		state.timingPopup.place(anchor, ClientPrefs.comboOffset[0], ClientPrefs.comboOffset[1]);
 		state.timingPopup.alphaTween();
-		state.timingGroup.insert(0, state.timingPopup);
 	}
 
 	public static function updateScore(state:PlayState, miss:Bool = false)
