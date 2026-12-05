@@ -100,4 +100,6 @@ Psych and JS Engine mods load unchanged. What Phoenix adds on top:
 
 Everything beyond that is documented in the sections above — and the
 [Code reference](./reference/index.md) is regenerated from the sources, so it never drifts
-from what the compiler actually sees.
+from what the compiler actually sees. For a side-by-side look at Psych Engine, Kade Engine
+and Codename Engine — including where each one is still ahead — see
+[Differences between the other FNF engines](./engine-comparison.md).
