@@ -27,6 +27,10 @@ _i accept suggestions too_
   - Red: 51-100 commits
   - It should fade colors depending on the git commit, dont just use the same color for the range, make it be a "rainbow-ish" pattern.
 
+- .DLL modding support
+- - Would support mods loading up .DLLs with custom code, reminder that it would be disabled by default and would only work for exposing some stuff from the engine in order to make mods that uses META_HORROR-ish low-level stuff work properly without too much boilerplate.
+  - - Reminder: **DISABLED BY DEFAULT** 
+
 - Add those:
 - - flixel.addons.effect.transition ofr states transistions, [just like in this demo](https://haxeflixel.com/demos/Transitions/).
   - ~~Loading screens with a FlxPieDial in the bottom left corner.~~ **DONE** — `backend.LoadingDialLogic` + `objects.LoadingPieDial` wired into `states.LoadingState` and `mobile.CopyState`, enabled by default (`ClientPrefs.loadingPieDial`, `ClientPrefs.loadingPieDialColor`) with toggles in Options -> Visuals and UI. Spec: `bash tests/haxe/run-loading-dial.sh`.
