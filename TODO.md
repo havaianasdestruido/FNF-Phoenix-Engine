@@ -31,6 +31,8 @@ _i accept suggestions too_
 - - Would support mods loading up .DLLs with custom code, reminder that it would be disabled by default and would only work for exposing some stuff from the engine in order to make mods that uses META_HORROR-ish low-level stuff work properly without too much boilerplate.
   - - Reminder: **DISABLED BY DEFAULT** 
 
+- Native standard-library module support for the Python Scripting API (`import os`, `sys`, `io`/`open`, `pathlib`, `time`, mod-local `.py` imports) with granular `ModSecurity` runtime guards & allowlist rules — see **§42** for the full architecture and implementation plan.
+
 - Add those:
 - - flixel.addons.effect.transition ofr states transistions, [just like in this demo](https://haxeflixel.com/demos/Transitions/).
   - ~~Loading screens with a FlxPieDial in the bottom left corner.~~ **DONE** — `backend.LoadingDialLogic` + `objects.LoadingPieDial` wired into `states.LoadingState` and `mobile.CopyState`, enabled by default (`ClientPrefs.loadingPieDial`, `ClientPrefs.loadingPieDialColor`) with toggles in Options -> Visuals and UI. Spec: `bash tests/haxe/run-loading-dial.sh`.
@@ -3027,3 +3029,64 @@ Prioritized from a static review of the current tree. These are implementation a
 - **Files:** `BUILDING.md:72-108`
 - **Problem:** The section labels its instructions as belonging to older `hxCodec` versions and says they may not be helpful, but then recommends VLC/hxCodec-related distro packages alongside the current setup flow. This leaves contributors unsure which dependencies and procedure apply to the current engine.
 - **Work:** Verify the current Linux dependencies against the setup scripts and CI, then document one tested install/build path by distro. Move any still-relevant legacy compatibility note into a clearly marked troubleshooting subsection and remove obsolete/conflicting commands.
+
+---
+
+## 42. PYTHON SCRIPTING API — NATIVE STANDARD-LIBRARY & MODULE SUPPORT (`os`, `sys`, `io`, etc.) (2026-12-06)
+
+Audit of how `source/psychlua/PythonScript.hx`, `paopao.hython` (`hython` `0.0.352-beta` in `hmm.json`), `source/backend/ScriptSecurityScanner.hx`, and `source/backend/ModSecurity.hx` currently interact when Python softmods attempt to import and use standard-library modules such as `os`, plus the concrete roadmap to bring first-class, security-aware stdlib support to Python scripts.
+
+### 42.1. Current architecture & why `import os` is blocked today
+
+- **Pure-Haxe runtime (not CPython):** `PythonScript` runs on **Hython** (`paopao.hython.Interp`), a 100% Haxe Python interpreter. This guarantees zero external runtime dependencies across Windows, Linux, macOS, Android, iOS, and HTML5, at the cost of not loading arbitrary CPython C-extensions/`pip` wheels; every "native" Python module must be backed by Haxe (`Sys`, `sys.FileSystem`, `sys.io.File`, `sys.io.Process`, `haxe.io.Path`, etc.).
+- **Built-in modules Hython already ships:** In the pinned Hython revision (`paopao.hython.Buildin` / `Library`), `handleImport` and `handleImportFrom` already resolve six built-in modules:
+  - `os` & `os.path` (`getcwd`, `chdir`, `listdir`, `mkdir`, `rmdir`, `remove`, `rename`, `exists`, `isdir`, `isfile`, `getenv`, `putenv`, `environ`, `name`, `os.path.join`, `basename`, `dirname`, `abspath`, etc. on `#if sys`, with safe stubs on non-`sys` targets);
+  - `math`, `random`, `json`, `datetime`, and `re`.
+- **Why mods hit a wall:**
+  1. **Source-scanner denylist (`ScriptSecurityScanner.PYTHON_RULES`):** Before `Interp` is even instantiated, `ModSecurity.checkScript` rejects `python.dangerous-import` (`import os`, `sys`, `io`, `pathlib`, `shutil`, `subprocess`, `socket`, etc.), `python.dangerous-module` (`os.*`, `sys.*`, etc.), and `python.dynamic-code` (`open`, `exec`, `eval`, `compile`, `__import__`, `input`). Even harmless pure path helpers like `os.path.join` trip the scanner.
+  2. **Missing runtime module sandboxing in Python:** Unlike Lua — where `ModSecurity.luaBootstrap()` replaces `os`, `io`, `package`, `debug`, `ffi`, and `jit` with sealed runtime blocking proxies respecting per-rule allowlists (`lua.os`, `lua.io`, etc.) — `PythonScript` only sets `interp.allowClassResolve = false` when `sandboxed == true` and leaves `interp.allowImport = true` without per-module runtime proxies. Today, opting out of the sandbox (`"scriptSandbox": false` / Mods menu **Mod Info -> Turn off**) or allowlisting `python.dangerous-import` + `python.dangerous-module` in `pack.json` exposes Hython's raw `os` dict all at once with no granular read/write/process distinction.
+
+### 42.2. Expand native Haxe-backed Python standard-library modules (`source/psychlua/pystdlib/`) [P1]
+
+Register rich, cross-platform Haxe-backed Python modules (via `paopao.hython.macro.LibraryMacro.registerModule`, `Library.loadLibrary` once `hython` is bumped, or per-`Interp` module injection in `PythonScript`) so Python mods get near-CPython ergonomics without leaving the Haxe/Lime portability envelope:
+
+- **`os` & `os.path` completion (`PyOsModule.hx`):**
+  - Fill missing `os` surface on `#if sys`: `makedirs(name, exist_ok=False)`, `removedirs`, `scandir` / `walk`, `stat` (size, mtime, mode flags), `cpu_count()` (bridging `SystemCallbacks.logicalCPUCount()`), `urandom(n)` (`haxe.crypto.Csprng` / platform RNG fallback), `system` (gated behind process execution security rules), and standard constants (`sep`, `altsep`, `extsep`, `pathsep`, `linesep`, `curdir`, `pardir`, `devnull`).
+  - Complete `os.path`: `splitext`, `split`, `normpath`, `relpath`, `getsize`, `getmtime`, `isabs`, `expanduser` (bridging `CoolSystemStuff.getUserPath()`), with proper `/` and `\` handling on Windows vs POSIX and virtualized read-only fallbacks on HTML5/mobile asset paths.
+- **`sys` module (`PySysModule.hx`):**
+  - Expose `sys.platform` (`win32`, `linux`, `darwin`, `android`, `ios`, `emscripten`/`html5`), `sys.version` / `sys.implementation` (identifying Phoenix + Hython), `sys.byteorder`, `sys.maxsize`, `sys.modules`, `sys.path` (scoped to the active mod's script directories), and `sys.exit(code)` (trapped cleanly via Hython's `EExitException` so a script exits its own execution without terminating the game process!).
+- **`io` & built-in `open()` (`PyIoModule.hx`):**
+  - Provide Pythonic file objects (`read`, `readline`, `readlines`, `write`, `writelines`, `seek`, `tell`, `close`, plus `StringIO` / `BytesIO` in-memory streams) backed by `sys.io.File` / `haxe.io.Bytes` and context-manager compatibility where Hython supports it.
+- **`pathlib` (`PyPathlibModule.hx`) & `shutil` subset [P2]:**
+  - Lightweight `Path` object (`/` operator or `.joinpath()`, `.exists()`, `.is_file()`, `.is_dir()`, `.read_text()`, `.write_text()`, `.stem`, `.suffix`, `.parent`, `.name`) as a clean object-oriented alternative to `os.path`.
+- **`time` module (`PyTimeModule.hx`) [P1]:**
+  - `time.time()`, `time.monotonic()` / `time.perf_counter()` (backed by `SystemCallbacks.monotonicSeconds()`), `time.process_time()` (`SystemCallbacks.processCPUSeconds()`), `time.localtime()`, and `time.strftime()` — intentionally **excluding** blocking `time.sleep()` on the main thread (or capping/failing soft with a warning so mods use `runTimer` instead of freezing the frame; see §17 watchdog).
+
+### 42.3. Granular `ModSecurity` parity with Lua (runtime proxies + split allowlist rules) [P1]
+
+Bring Python's security model in `ScriptSecurityScanner.hx`, `ModSecurity.hx`, and `PythonScript.hx` to exact parity with Lua's `lua.os` / `lua.io` / `lua.package` design:
+
+- **Safe-by-default pure utilities (no sandbox opt-out required):**
+  - Pure, side-effect-free modules and functions — `math`, `random`, `json`, `datetime`, `re`, `time` (clocks), `StringIO`/`BytesIO`, and pure string path manipulation (`os.path.join`, `basename`, `dirname`, `splitext`, `normpath`, `os.sep`, `os.name`, `sys.platform`) — must work out-of-the-box in **every** sandboxed Python mod without triggering `ModSecurity`.
+- **Granular rule IDs for `pack.json` `scriptSandboxAllowlist`:**
+  - Split the coarse `python.dangerous-import` / `python.dangerous-module` rules into capability-specific rules mirroring Lua and engine rules:
+    - `python.os` — host environment & filesystem mutation/inspection via `os` (`listdir`, `mkdir`, `remove`, `rename`, `getenv`, `putenv`, `environ`, `chdir` — note: **never** allow raw `Sys.setCwd` to mutate the global engine working directory; track a per-script virtual CWD rooted at the mod folder instead!).
+    - `python.io` — `open()` and `io` / `Path.read_text` / `Path.write_text` filesystem streams (and optionally scope read/write inside the owning mod's folder or `mods/` save data before requiring full host-FS opt-out).
+    - `python.subprocess` — `os.system` / `subprocess` process spawning (blocked by default; requires explicit allowlist or full sandbox opt-out).
+    - `python.net` — `socket` / `urllib` / HTTP requests.
+- **Runtime sealed module proxies in `PythonScript`:**
+  - Wrap sensitive module entries in `PythonScript` with `reportSecurityRuntime(...)` guards (just like `ModSecurity.luaBootstrap` and `BLOCKED_CALLBACK_RULES`), recording blocked attempts in `ModHealth` so **Mods -> Mod Info** displays the exact rule (`Blocked by the sandbox: python.os in scripts/...`) even if reached dynamically without a top-level `import`.
+
+### 42.4. Mod-local Python module imports (`import my_helper`) [P2]
+
+- **Problem:** Hython's `handleImport` checks `LibraryMacro`, `variables`, and built-in modules, then prints `Warning: Module '...' not found`. A Python mod cannot split shared code into `mods/<Mod>/scripts/utils.py` or `mods/<Mod>/python/my_helper.py` and `import` it.
+- **Work:** Hook module resolution per `PythonScript` instance so `import foo` / `from foo import bar` resolves `.py` modules inside the active mod's directory (and global mods, respecting `Paths` order), scans the imported file through `ModSecurity.checkScript` **before** parsing/executing it, caches the resulting module `Dict` per script/song lifecycle, and accounts for its heap footprint in `MemoryLedger`.
+
+### 42.5. Hython upstream sync & test coverage [P2]
+
+- **Upgrade & pin `hython` (`hmm.json`):** Evaluate bumping `hython` from `0.0.352-beta` to `0.0.4-beta`+ (which adds native `global` statement AST/interpreter support — letting `PythonScript.preprocessHythonCode` drop its line-replacing `global` workaround — plus `Library.loadLibrary` chaining and expanded `math`/`os` constants, and resolves the `EAttributeError` exhaustiveness mismatch noted in `AGENTS.md` §13).
+- **Standalone Haxe spec (`tests/haxe/PythonStdlibSecuritySpec.hx` + `run-python-stdlib.sh`):**
+  - Assert that sandboxed `Interp` instances can `import math, json, random, os` and call safe `os.path.*` helpers with zero `ScriptSecurityScanner` findings.
+  - Assert that calling `os.remove`, `os.listdir`, `os.getenv`, or `open()` while sandboxed raises/logs `[ModSecurity] BLOCKED runtime call ...` and records the finding in `ModHealth`, while allowlisting `python.os` / `python.io` in `pack.json` permits only the allowlisted surface.
+  - Assert virtualized CWD isolation (`os.chdir` in a mod script never alters `Sys.getCwd()` for the engine or other mods).
+- **Documentation:** Update `website/docs/modding/python-scripting.md` and `website/docs/modding/script-security.md` with the supported Python standard-library table and the new `python.*` allowlist rule IDs.
