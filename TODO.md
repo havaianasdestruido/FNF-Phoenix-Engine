@@ -32,6 +32,9 @@ _i accept suggestions too_
 
 ## 0. PRIORITY-ish / UNCATEGORIZED
 
+- `.chartzip` support - compressed (in a format such as 7zip (level 9, aka. maximum compression) or a more "mainstream" one such as plain zip or tar.gz) JSON charts, so it can save space.
+- - by "support", i mean in a way every client can load those compressed versions (safely ignore clients like flash/air/any other that is impossible to interact with filesystem API or that theres no compress/uncompress libraries for this to actually work).
+
 - On the bottom right of the screen, show the commit's git commit short id, and on top of it, show how many commits it is behind, where it change colors depending if the build is too old.
 - - Green: 1-10 commits
   - Yellow: 11-25 commits
