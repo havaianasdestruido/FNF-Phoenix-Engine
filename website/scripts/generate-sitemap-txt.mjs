@@ -19,6 +19,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {baseUrl, siteUrl} from '../site-config.mjs';
+
 const websiteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const locPattern = /<loc>\s*([^<]*?)\s*<\/loc>/gi;
@@ -88,7 +90,12 @@ export function writeSitemapTxt(outDir = path.join(websiteDir, 'build')) {
     'build/sitemap.xml is missing — run `npm run build` (the sitemap plugin must stay enabled)',
   );
 
-  const urls = parseSitemapUrls(fs.readFileSync(xmlPath, 'utf8'));
+  // The entries must live on the domain the site is actually served from. A
+  // sitemap full of `github.io` URLs is exactly what made Search Console treat
+  // every page as an alternate of an unreachable canonical.
+  const urls = parseSitemapUrls(fs.readFileSync(xmlPath, 'utf8'), {
+    siteUrl: new URL(baseUrl, siteUrl).href,
+  });
   fs.writeFileSync(txtPath, renderSitemapTxt(urls));
 
   // GitHub Pages is the reason we switched to .txt, so never ship the XML
