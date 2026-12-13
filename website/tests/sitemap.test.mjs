@@ -17,14 +17,14 @@ ${urls.map((url) => `  <url><loc>${url}</loc><lastmod>2026-11-06T00:00:00.000Z</
 
 test('extracts every <loc> entry in document order without duplicates', () => {
   const urls = parseSitemapUrls(xmlFor(
-    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/',
-    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/faq',
-    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/faq',
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/',
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/faq',
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/faq',
   ));
 
   assert.deepEqual(urls, [
-    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/',
-    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/faq',
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/',
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/faq',
   ]);
 });
 
@@ -59,8 +59,8 @@ test('writes build/sitemap.txt and removes build/sitemap.xml', async () => {
   const {writeSitemapTxt} = await import('../scripts/generate-sitemap-txt.mjs');
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phoenix-sitemap-'));
   fs.writeFileSync(path.join(outDir, 'sitemap.xml'), xmlFor(
-    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/',
-    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/faq',
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/',
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/faq',
   ));
 
   try {
@@ -86,4 +86,20 @@ test('fails loudly when the build produced no sitemap', async () => {
   } finally {
     fs.rmSync(outDir, {recursive: true, force: true});
   }
+});
+
+test('writeSitemapTxt refuses entries from the wrong host', async (t) => {
+  const {writeSitemapTxt} = await import('../scripts/generate-sitemap-txt.mjs');
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phoenix-sitemap-host-'));
+  t.after(() => fs.rmSync(outDir, {recursive: true, force: true}));
+
+  // The regression: a sitemap full of github.io URLs while the site is served
+  // from the custom domain.
+  fs.writeFileSync(path.join(outDir, 'sitemap.xml'), xmlFor(
+    'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/',
+  ));
+
+  assert.throws(() => writeSitemapTxt(outDir), /configured site URL/);
+  assert.ok(fs.existsSync(path.join(outDir, 'sitemap.xml')), 'the bad XML is left in place');
+  assert.ok(!fs.existsSync(path.join(outDir, 'sitemap.txt')));
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {createEngineStructuredData, engine, platformGroups} from '../src/data/engine.mjs';
+import {baseUrl, siteUrl} from '../site-config.mjs';
 import {
   allFaqEntries,
   createFaqStructuredData,
@@ -12,8 +13,6 @@ import {
   tokenizeInlineMarkup,
 } from '../src/data/faq.mjs';
 
-const siteUrl = 'https://havaianasdestruido.github.io';
-const baseUrl = '/FNF-Phoenix-Engine/';
 
 test('describes the engine as a free software and web application', () => {
   const data = createEngineStructuredData(siteUrl, baseUrl);

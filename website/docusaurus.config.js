@@ -4,8 +4,14 @@
 
 import {themes as prismThemes} from 'prism-react-renderer';
 
-const organizationName = 'havaianasdestruido';
-const projectName = 'FNF-Phoenix-Engine';
+// Deployment coordinates live in `site-config.mjs` so the post-build canonical
+// check and the tests read the exact same values the build uses. `url` and
+// `baseUrl` are not cosmetic: Docusaurus derives every page's
+// <link rel="canonical">, the Open Graph/Twitter URLs, the sitemap entries and
+// the JSON-LD `url`/`image` values from them. They must match the host and path
+// the site is really served from (`https://pato.is-a.dev/FNF-Phoenix-Engine/`),
+// or Google files every page as "Alternate page with proper canonical tag".
+import {baseUrl, organizationName, projectName, siteUrl} from './site-config.mjs';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -17,8 +23,8 @@ const config = {
     v4: true,
   },
 
-  url: `https://${organizationName}.github.io`,
-  baseUrl: `/${projectName}/`,
+  url: siteUrl,
+  baseUrl,
 
   organizationName,
   projectName,

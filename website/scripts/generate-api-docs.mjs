@@ -271,6 +271,20 @@ function docIdFor(pkg, typeName) {
   return `reference/${dir}/${typeName}`;
 }
 
+/**
+ * Types whose name matches their package would be routed to
+ * `reference/<pkg>/` by Docusaurus' folder-index rule (`FlxAnimate.md` inside
+ * `reference/flxanimate/` becomes the package index), colliding with
+ * `index.md`. Only those types get an explicit `slug`, so both pages survive;
+ * without it Docusaurus reported a duplicate route and dropped one of them —
+ * the `flxanimate.FlxAnimate` reference page was missing from the build.
+ */
+function needsExplicitSlug(pkg, typeName) {
+  if (pkg === '(root)') return false;
+  const dir = pkg.replace(/\./g, '-');
+  return dir.toLowerCase() === typeName.toLowerCase();
+}
+
 function renderType(type, parsed, allTypes) {
   const pkg = packageOf(parsed);
   const fqn = pkg === '(root)' ? type.name : `${pkg}.${type.name}`;
@@ -283,6 +297,9 @@ function renderType(type, parsed, allTypes) {
   lines.push('---');
   lines.push(`title: ${type.name}`);
   lines.push(`sidebar_label: ${type.name}`);
+  // A leading slash makes the slug absolute under the docs route ("/docs"), so
+  // the page does not inherit the folder path a second time.
+  if (needsExplicitSlug(pkg, type.name)) lines.push(`slug: /${docIdFor(pkg, type.name)}`);
   if (faq.length) lines.push(`function_faq: ${JSON.stringify(frontmatterFaq(faq))}`);
   lines.push(`description: ${JSON.stringify(
     (type.doc ? type.doc.split('\n')[0] : `${type.kind} ${fqn}`).slice(0, 180),
@@ -528,6 +545,9 @@ function main() {
     fileCount++;
 
     for (const type of types) {
+      // A type named after its package (`flxanimate.FlxAnimate`) would otherwise
+      // be routed to the package index by Docusaurus' folder-index rule; its
+      // explicit `slug` front matter (see renderType) keeps both pages alive.
       fs.writeFileSync(path.join(dir, `${type.name}.md`), renderType(type, { package: pkg }, allTypes));
       fileCount++;
     }
@@ -601,4 +621,9 @@ function main() {
   );
 }
 
-main();
+export {main};
+
+// Only generate when run as a script; tests import `main` to check the output.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

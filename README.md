@@ -16,7 +16,7 @@
 ## Getting started
 
 - [Download releases](https://github.com/havaianasdestruido/FNF-Phoenix-Engine/releases)
-- [Documentation](https://havaianasdestruido.github.io/FNF-Phoenix-Engine/) — setup, architecture, modding, and API reference
+- [Documentation](https://pato.is-a.dev/FNF-Phoenix-Engine/) — setup, architecture, modding, and API reference
 - [Build instructions](BUILDING.md) — dependencies, compilation, and troubleshooting
 - [Why is the game so big?](SIZE.md) — Windows & Android build size breakdown with charts
 

@@ -180,8 +180,19 @@ fails the build instead of shipping.
 `workflow_dispatch`. Because the reference is regenerated during the build, a change to a
 Haxe doc comment updates the published site with no extra step.
 
-The site is served from `https://havaianasdestruido.github.io/FNF-Phoenix-Engine/`; the
-`url` and `baseUrl` live in `docusaurus.config.js`.
+The site is served from `https://pato.is-a.dev/FNF-Phoenix-Engine/`, the custom domain
+that fronts the GitHub Pages deployment (the `havaianasdestruido.github.io` project URL
+redirects there). `url` and `baseUrl` live in `website/site-config.mjs`, which
+`docusaurus.config.js`, the post-build checks and the tests all import.
+
+Those two values are not decoration: Docusaurus builds every page's
+`<link rel="canonical">`, the `og:url`/`twitter:url` tags, the sitemap and the JSON-LD
+`url`/`image` from them. If they name a host other than the one the site is served from,
+Google reports the whole site as "Alternate page with proper canonical tag" and indexes
+none of it — which is exactly what happened while the config still said `github.io`.
+`npm run postbuild` therefore runs `scripts/check-canonical-urls.mjs`, which fails the
+build when any prerendered page advertises the wrong canonical. Change `site-config.mjs`
+(and the custom-domain settings in the repository's Pages configuration) together.
 
 ## When to update what
 

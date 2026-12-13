@@ -16,7 +16,7 @@
     "start": "docusaurus start --host 0.0.0.0",
     "prebuild": "npm run gen && npm run lint:docs && npm run test:seo",
     "build": "docusaurus build",
-    "postbuild": "node scripts/check-structured-data.mjs && node scripts/generate-sitemap-txt.mjs",
+    "postbuild": "node scripts/check-structured-data.mjs && node scripts/check-canonical-urls.mjs && node scripts/generate-sitemap-txt.mjs",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",

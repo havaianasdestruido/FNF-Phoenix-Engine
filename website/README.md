@@ -82,9 +82,20 @@ visible Q&A question and answer, and no `noindex` directive.
 After deployment, use Google's Rich Results Test and Search Console URL Inspection
 to check the live pages; indexing can take time.
 
+## Canonical URLs
+
+The site is served from `https://pato.is-a.dev/FNF-Phoenix-Engine/`, and `url` +
+`baseUrl` must say so. Both live in `site-config.mjs`, imported by
+`docusaurus.config.js`, the post-build checks and the tests. Docusaurus derives
+every `<link rel="canonical">`, `og:url`, sitemap entry and JSON-LD `url`/`image`
+from them; pointing them at `havaianasdestruido.github.io` made Google file the
+whole site (243 pages) as *"Alternate page with proper canonical tag"* and index
+nothing. `npm run postbuild` runs `scripts/check-canonical-urls.mjs`, which every
+prerendered page must pass; `tests/canonical-urls.test.mjs` covers it.
+
 ## Sitemap
 
-The site publishes a **plain-text sitemap**: `https://havaianasdestruido.github.io/FNF-Phoenix-Engine/sitemap.txt`,
+The site publishes a **plain-text sitemap**: `https://pato.is-a.dev/FNF-Phoenix-Engine/sitemap.txt`,
 one absolute URL per line, and no `sitemap.xml`.
 
 Docusaurus still generates the XML sitemap during the build, because that is
@@ -148,7 +159,9 @@ scripts/
 ├── generate-script-api.mjs  Lua/Python API generator
 ├── check-doc-syntax.mjs     markdown/admonition lint
 ├── check-structured-data.mjs  production homepage and FAQ JSON-LD check
+├── check-canonical-urls.mjs   fails the build when a page's canonical is off-site
 └── generate-sitemap-txt.mjs   sitemap.xml -> sitemap.txt for GitHub Pages
+site-config.mjs             url/baseUrl (the served domain) shared by config, checks, tests
 src/
 ├── components/FaqAnswer/    renders inline FAQ links and code tokens
 ├── data/engine.mjs          shared engine metadata and platform targets
@@ -161,7 +174,9 @@ tests/
 ├── screenshots.test.mjs      README screenshot parser and gallery regressions
 ├── structured-data.test.mjs  metadata regression tests
 ├── function-faq.test.mjs     generated Q&A tests
-└── sitemap.test.mjs          sitemap.txt conversion tests
+├── sitemap.test.mjs          sitemap.txt conversion tests
+├── canonical-urls.test.mjs   site-config and canonical-URL regressions
+└── api-docs-routes.test.mjs  generated type pages keep a unique route
 ```
 
 `sidebars.js` autogenerates one sidebar from the folder tree; ordering comes from
