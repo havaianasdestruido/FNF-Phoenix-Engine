@@ -95,6 +95,8 @@ class FreeplayState extends MusicBeatState
 	var noticeTimer:FlxTimer;
 
 	var player:MusicPlayer;
+	/** Owns the optional automatic instrumental preview. */
+	var autoPreview:states.helpers.FreeplayAutoPreview = new states.helpers.FreeplayAutoPreview();
 	private var layoutWidth:Int = 0;
 
 	// Mic'd Up-style freeplay record.  The art is a two-frame Sparrow atlas;
@@ -633,7 +635,7 @@ class FreeplayState extends MusicBeatState
 			Conductor.songPosition = FlxG.sound.music.time;
 			// Only the menu theme is ramped (0.7 was the old fixed ceiling); a
 			// Freeplay preview playing on the same channel keeps its own volume.
-			MenuMusic.ramp(elapsed, 0.7);
+			if (!autoPreview.isPlaying()) MenuMusic.ramp(elapsed, 0.7);
 		}
 
 		/*
@@ -874,6 +876,10 @@ class FreeplayState extends MusicBeatState
 			}
 		}
 		catch(e){}
+		if (persistentUpdate && subState == null && player != null && !player.playingMusic && songs.length > 0)
+			autoPreview.update(elapsed, songs[curSelected].songName, CoolUtil.difficulties[curDifficulty].toLowerCase());
+		else
+			autoPreview.reset();
 		super.update(elapsed);
 
 		if (grpSongs != null && (songSearchText == null || !songSearchText.hasFocus))
@@ -897,12 +903,21 @@ class FreeplayState extends MusicBeatState
 
 	function changeDiff(change:Int = 0)
 	{
+		autoPreview.reset();
 		FreeplayStateHelpers.changeDiff(this, change);
 	}
 
 	function changeSelection(change:Int = 0, playSound:Bool = true)
 	{
+		autoPreview.reset();
 		FreeplayStateHelpers.changeSelection(this, change, playSound);
+	}
+
+	/** Release automatic preview audio when leaving Freeplay. */
+	override function destroy():Void
+	{
+		autoPreview.destroy();
+		super.destroy();
 	}
 
 	private function positionHighscore() {
