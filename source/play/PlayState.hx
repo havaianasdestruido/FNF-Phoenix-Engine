@@ -3458,7 +3458,7 @@ class PlayState extends MusicBeatState
 		// when no Lua/Python/HScript scripts are active during gameplay.
 		if (hasActiveScripts())
 		{
-			setOnLuas('curStep', curStep);
+			setOnScripts('curStep', curStep);
 			callOnLuas('onStepHit');
 		}
 	}
@@ -3503,7 +3503,7 @@ class PlayState extends MusicBeatState
 		// Guard beat script dispatch: avoid redundant method dispatch when no scripts exist
 		if (hasActiveScripts())
 		{
-			setOnLuas('curBeat', curBeat);
+			setOnScripts('curBeat', curBeat);
 			callOnLuas('onBeatHit');
 		}
 	}

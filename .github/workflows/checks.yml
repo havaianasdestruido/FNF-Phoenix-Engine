@@ -124,6 +124,9 @@ jobs:
       - name: Text sizing callbacks
         run: bash tests/haxe/run-text-callbacks.sh
 
+      - name: Script beat readers and runtime parity
+        run: bash tests/haxe/run-script-beat-readers.sh
+
   stage-editor:
     name: Stage editor spec
     runs-on: ubuntu-latest

@@ -182,6 +182,34 @@ class GameCallbacks
 		FunkinLua.registerFunction("getSongPosition", function() {
 			return Conductor.songPosition;
 		});
+		/** Return the active song BPM. */
+		FunkinLua.registerFunction("getBPM", function():Float {
+			return Conductor.bpm;
+		});
+		/** Return the current whole beat index. */
+		FunkinLua.registerFunction("getCurrentBeat", function():Int {
+			return PlayState.instance.curBeat;
+		});
+		/** Return the current whole step index. */
+		FunkinLua.registerFunction("getCurrentStep", function():Int {
+			return PlayState.instance.curStep;
+		});
+		/** Return the current game viewport width in pixels. */
+		FunkinLua.registerFunction("getScreenWidth", function():Int {
+			return FlxG.width;
+		});
+		/** Return the current game viewport height in pixels. */
+		FunkinLua.registerFunction("getScreenHeight", function():Int {
+			return FlxG.height;
+		});
+		/** Return the viewport dimensions as a width/height pair. */
+		FunkinLua.registerFunction("getScreenResolution", function():Array<Int> {
+			return [FlxG.width, FlxG.height];
+		});
+		/** Return the number of active player sides (one or two). */
+		FunkinLua.registerFunction("getPlayerCount", function():Int {
+			return PlayState.instance.bothSides ? 2 : 1;
+		});
 		FunkinLua.registerFunction("getCharacterX", function(type:String) {
 			switch(type.toLowerCase()) {
 				case 'dad' | 'opponent':
