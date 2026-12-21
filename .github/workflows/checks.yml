@@ -92,6 +92,21 @@ jobs:
       - name: GitHub update checker retries after failures and times out
         run: bash tests/haxe/run-update-check-policy.sh
 
+      - name: Keyboard layout presets
+        run: bash tests/haxe/run-key-layout-preset.sh
+
+      - name: Configurable countdown styles
+        run: bash tests/haxe/run-countdown-style.sh
+
+      - name: Game over restart input modes
+        run: bash tests/haxe/run-death-restart.sh
+
+      - name: Hit timing bar mapping
+        run: bash tests/haxe/run-hit-error-bar-math.sh
+
+      - name: Malformed chart validation
+        run: bash tests/haxe/run-chart-validation.sh
+
       # Mod ZIP import regressions cover path safety, extraction cleanup and
       # replacing an installed mod without losing it after a failed install.
       - name: Mod ZIP importer security and replacement regressions
