@@ -254,12 +254,14 @@ class PlayStateRating
 				});
 			}
 
-			if (ClientPrefs.ratingPopups && !state.adaptiveRatingsDisabled && ClientPrefs.simplePopups && !ClientPrefs.hideHud) {
+			if (((ClientPrefs.ratingPopups && !state.adaptiveRatingsDisabled) || ClientPrefs.comboPopups)
+				&& ClientPrefs.simplePopups && !ClientPrefs.hideHud) {
 				state.judgeTxt.showHit({
 					combo: miss && ClientPrefs.doidoMisses ? -state.missCounter.count : state.combo,
 					rating: state.daRating != null ? state.daRating.name : 'miss',
 					miss: miss,
-					timing: !miss && ClientPrefs.earlyLateRatings ? state.hitTiming : HitTiming.NONE,
+					timing: !miss && ClientPrefs.ratingPopups && !state.adaptiveRatingsDisabled && ClientPrefs.earlyLateRatings ? state.hitTiming : HitTiming.NONE,
+					showRating: ClientPrefs.ratingPopups && !state.adaptiveRatingsDisabled,
 					playbackRate: state.playbackRate
 				});
 			}

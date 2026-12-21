@@ -11,6 +11,8 @@ typedef JudgeTextProperties =
   miss:Bool,
   /** `HitTiming.EARLY` / `LATE` / `NONE`; drawn only with `earlyLateRatings`. */
   timing:String,
+  /** Whether the rating label is enabled for this hit. */
+  ?showRating:Bool,
   playbackRate:Float
 }
 
@@ -69,7 +71,7 @@ class JudgeText extends FlxText
 
   public function showHit(p:Null<JudgeTextProperties>)
   {
-    if (!ClientPrefs.ratingPopups || !ClientPrefs.simplePopups || ClientPrefs.hideHud)
+    if ((!ClientPrefs.ratingPopups && !ClientPrefs.comboPopups) || !ClientPrefs.simplePopups || ClientPrefs.hideHud)
       return;
 
     FlxTween.cancelTweensOf(this);
@@ -82,7 +84,7 @@ class JudgeText extends FlxText
 
     y = !ClientPrefs.downScroll ? PlayState?.instance?.botplayTxt?.y + 60 : PlayState?.instance?.botplayTxt?.y - 60;
 
-    applyRatingText(p.rating, p.combo, p.miss, p.timing);
+    applyRatingText(p.rating, p.combo, p.miss, p.timing, p.showRating != false);
 
     scale.set(1.075, 1.075);
 
@@ -96,12 +98,20 @@ class JudgeText extends FlxText
     });
   }
 
-  function applyRatingText(rating:String, combo:Float, miss:Bool, timing:String = HitTiming.NONE)
+  /** Updates the popup text and color for a judged note.
+   * @param rating Judgment name.
+   * @param combo Current combo count.
+   * @param miss Whether the note was missed.
+   * @param timing Early or late classification.
+   * @param showRating Whether the rating label should appear.
+   */
+  function applyRatingText(rating:String, combo:Float, miss:Bool, timing:String = HitTiming.NONE, showRating:Bool = true)
   {
     if (miss)
     {
       color = ClientPrefs.doidoMisses ? MissCounter.RED : FlxColor.fromRGB(204, 66, 66);
-      text = (ClientPrefs.missRating ? PlayState.instance.hitStrings[5] + '\n' : '') + PlayState.formatNumber(combo);
+      final label:String = showRating && ClientPrefs.missRating ? PlayState.instance.hitStrings[5] : '';
+      text = popupText(label, combo, showRating);
       return;
     }
 
@@ -113,22 +123,34 @@ class JudgeText extends FlxText
     {
       case 'perfect':
         color = FlxColor.YELLOW;
-        text = PlayState.instance.hitStrings[0] + timingSuffix + '\n' + PlayState.formatNumber(combo);
+        text = popupText(PlayState.instance.hitStrings[0] + timingSuffix, combo, showRating);
       case 'sick':
         color = FlxColor.CYAN;
-        text = PlayState.instance.hitStrings[1] + timingSuffix + '\n' + PlayState.formatNumber(combo);
+        text = popupText(PlayState.instance.hitStrings[1] + timingSuffix, combo, showRating);
       case 'good':
         color = FlxColor.LIME;
-        text = PlayState.instance.hitStrings[2] + timingSuffix + '\n' + PlayState.formatNumber(combo);
+        text = popupText(PlayState.instance.hitStrings[2] + timingSuffix, combo, showRating);
       case 'bad':
         color = FlxColor.ORANGE;
-        text = PlayState.instance.hitStrings[3] + timingSuffix + '\n' + PlayState.formatNumber(combo);
+        text = popupText(PlayState.instance.hitStrings[3] + timingSuffix, combo, showRating);
       case 'crap':
         color = FlxColor.RED;
-        text = PlayState.instance.hitStrings[4] + timingSuffix + '\n' + PlayState.formatNumber(combo);
+        text = popupText(PlayState.instance.hitStrings[4] + timingSuffix, combo, showRating);
       default:
         color = MissCounter.color(combo, ClientPrefs.doidoMisses);
+        text = popupText('', combo, false);
     }
+  }
+
+  /** Formats the independently enabled rating and combo lines.
+   * @param label Rating text for the current hit.
+   * @param combo Combo value for the current hit.
+   * @param showRating Whether the rating label should appear.
+   * @return Text displayed in the popup.
+   */
+  function popupText(label:String, combo:Float, showRating:Bool):String
+  {
+    return PopupLines.format(label, PlayState.formatNumber(combo), showRating, ClientPrefs.comboPopups);
   }
 
   override function destroy()
