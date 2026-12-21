@@ -9,6 +9,12 @@ import objects.Note;
 import objects.AlphabetFont;
 
 class ClientPrefs { //default settings if it can't find a save file containing your current settings
+	/** Song introduction countdown length. */
+	public static var countdownStyle:String = CountdownStyle.NORMAL;
+	/** Automatically preview the selected Freeplay instrumental after a short delay. */
+	public static var freeplayAutoPreview:Bool = false;
+	/** Maximum automatic Freeplay preview duration in seconds. */
+	public static var freeplayPreviewLength:Float = 10;
 	//Gameplay Settings
 	public static var controllerMode:Bool = false;
 	public static var gamepadDeadzone:Float = 0.15;
@@ -193,6 +199,8 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var discordAutoReconnect:Bool = true;
 	/** Achievement notification display mode: Full, Compact, or Off. */
 	public static var achievementPopups:String = 'Full';
+	/** Pause gameplay when a controller disconnects. */
+	public static var pauseOnControllerDisconnect:Bool = true;
 	public static var peOGCrash:Bool = false;
 	//How the alphabet (menu text) is drawn — Options -> Visuals and UI. 'Font' rasterizes
 	//glyphs from alphabetFont; 'Image' keeps the classic images/alphabet spritesheet.
