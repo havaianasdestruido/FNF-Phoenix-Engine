@@ -1,8 +1,6 @@
 ﻿package backend;
 
 import play.PlayState;
-import tjson.TJSON as Json;
-
 import states.LoadingState;
 
 typedef WeekFile =
@@ -204,13 +202,23 @@ class WeekData
     }
   }
 
+  /**
+   * Load and validate one week document, skipping unreadable or malformed files.
+   * @param path Resolved week JSON path.
+   * @return Parsed week data, or null when it cannot be used.
+   */
   private static function getWeekFile(path:String):WeekFile
   {
     var rawJson:String = null;
     #if MODS_ALLOWED
-    if (FileSystem.exists(path))
+    try
     {
-      rawJson = File.getContent(path);
+      if (FileSystem.exists(path)) rawJson = File.getContent(path);
+    }
+    catch (error:Dynamic)
+    {
+      VLog.log('WeekData', 'Could not read week file $path: $error');
+      return null;
     }
     #else
     if (OpenFlAssets.exists(path))
@@ -221,7 +229,7 @@ class WeekData
 
     if (rawJson != null && rawJson.length > 0)
     {
-      var parsed:Dynamic = Json.parse(rawJson);
+      var parsed:Dynamic = JsonGuard.parseOrNull(rawJson);
       if (isValidWeekJson(parsed)) return cast parsed;
       else
         return null; // Skip invalid week jsons

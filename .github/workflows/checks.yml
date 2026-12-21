@@ -118,6 +118,9 @@ jobs:
       - name: Mod path traversal checks
         run: bash tests/haxe/run-mod-path-traversal.sh
 
+      - name: Malformed JSON guard
+        run: bash tests/haxe/run-json-guard.sh
+
   stage-editor:
     name: Stage editor spec
     runs-on: ubuntu-latest
