@@ -113,10 +113,8 @@ Should include exposing almost ALL game screens thought the Modding API. (By scr
 ## 1. BUILD / TOOLCHAIN (all targets green)
 
 - **[P0] HashLink target blocked.** `lime.hdll` missing locally, HL wasn't verifiable, HL agent dead-ended. Install a compatible HashLink (`lime.hdll` + `lime-hdiowrap`), fix any compile errors, re-enable the `hl` CI job in `.github/workflows/main.yml`. ([#63](https://github.com/havaianasdestruido/FNF-Phoenix-Engine/issues/63))
-- **[P0] CI Android build.** ([#64](https://github.com/havaianasdestruido/FNF-Phoenix-Engine/issues/64)) Local Android can't be validated: NDK **28.1.13356709** fails on `aarch64-linux-android-strip` (NDK 28 ships only `llvm-strip.exe`; wrapper copy was made but build still fails) and NDK 28 libc++ has a `__posix_l_fallback.h` redefinition bug. Android CI now explicitly pins NDK **27.0.12077973 (r27)**. Options:
-  - Install NDK 27.0.12077973 locally (matches CI) to reproduce `#if mobile` errors faithfully.
-  - Or fix the NDK 28 header conflict (locale redefinition) instead of pinning old NDK.
-  - Re-run android build to green, then commit + push.
+- **[P0] ~~CI Android build~~ DONE.** The workflow pins NDK **27.0.12077973 (r27)**. Android CI run 50905968838 passed APK compilation, manifest/SAF checks, and native library verification. The prior main run 50903311441 failed because Maven Central returned HTTP 429 resolving Gradle dependencies; the next Android run passed without source or NDK changes.
+037e61, run 50905968838) passed APK compilation, manifest/SAF checks, and native library verification. The prior main run 50903311441 failed only because Maven Central returned HTTP 429 while resolving Gradle dependencies; the next Android run passed without source or NDK changes.
 - **[P3] Remove dead Flash/Air code paths** — `officialBuild` feature flag never applied (`project.hxp`), unused `renderAll`/`ULTRA_OPTIMIZED` experiments, `WindowColorMode` flash stubs (trace-only). ([#78](https://github.com/havaianasdestruido/FNF-Phoenix-Engine/issues/78))
 
 ## 2. GAMEPLAY / PSYCH SYNC (P3 imports)
