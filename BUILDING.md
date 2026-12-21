@@ -73,39 +73,44 @@ release; just re-run the fix script to restore the git checkout.
 
 > **Agentes em Linux x86_64 sem Haxe:** consulte [Haxe no Linux dos agentes](docs/HAXE_LINUX.md) para a instalação sem sudo que foi testada neste ambiente, incluindo os sete testes Haxe isolados. Esse guia instala a toolchain; as dependências e os passos de build abaixo continuam necessários para compilar o jogo.
 
-# NOTE: These instructions are for OLDER versions that used hxCodec, current versions use hxVLC, so these instructions might not be so helpful!
-### If you're getting errors like `libvlc.so.5: file format not recognized; treating as linker script` and then `libvlc.so.5:0: syntax error` then you're probably using hxCodec!
-For getting all the packages you need, distros often have similar or near identical names
+#### Ubuntu/Debian
 
-for pretty much every distro, install the `git`, `haxe` and `vlc` packages
-> Note: This can probably be skipped if you installed Arch Linux via `archinstall` as it preinstalls vlc ahead of time, but if you still get errors involving LibVLC continue below to the Arch instructions.
+Install a compatible Haxe release (4.2.5 or newer), Git, a C++ compiler and
+VLC development libraries. From the repository root, run
 
-> In the event you get this error: `libvlc.so.5: file format not recognized; treating as linker script` and then `libvlc.so.5:0: syntax error` then you need to use HxCodec 3.0.2
-
-Commands will vary depending on your distro, refer to your package manager's install command syntax.
-### Installation for common Linux distros
-#### Ubuntu/Debian based Distros:
 ```bash
-sudo add-apt-repository ppa:haxe/releases -y
 sudo apt update
-sudo apt install haxe libvlc-dev libvlccore-dev -y
-mkdir ~/haxelib && haxelib setup ~/haxelib
-```
-#### Arch based Distros:
-```bash
-sudo pacman -Syu haxe git vlc --noconfirm
-mkdir ~/haxelib;
+sudo apt install git build-essential haxe libvlc-dev libvlccore-dev
+mkdir -p ~/haxelib
 haxelib setup ~/haxelib
-```
-#### Gentoo:
-```
-sudo emerge --ask dev-vcs/git-sh dev-lang/haxe media-video/vlc
+bash setup/unix.sh
+haxelib run lime build linux -Dofficial
 ```
 
-* Some packages may be "masked", so please refer to [this page](https://wiki.gentoo.org/wiki/Knowledge_Base:Unmasking_a_package) in the Gentoo Wiki.
+The setup script installs GTK, OpenGL, X11, XInput, XPM, XRandR and ncurses
+development packages on apt-based systems, then installs the pinned Haxe
+libraries, including hxVLC. Check `haxe --version` first if your distribution
+ships an older release.
 
-#### X11 development files (all distros)
-Linux builds ask the X server for the monitor refresh rate, so they compile against Xlib and XRandR. `setup/unix.sh` installs `libx11-dev` and `libxrandr-dev` on apt-based distros; elsewhere install your distro's equivalent (`libx11` and `libxrandr` on Arch, `libX11-devel` and `libXrandr-devel` on Fedora). A missing package shows up as `X11/extensions/Xrandr.h: No such file or directory`.
+#### Arch Linux
+
+Install the equivalent system packages before running setup.
+
+```bash
+sudo pacman -Syu haxe git base-devel vlc gtk3 libgl libx11 libxi libxpm libxrandr ncurses
+mkdir -p ~/haxelib
+haxelib setup ~/haxelib
+bash setup/unix.sh
+haxelib run lime build linux -Dofficial
+```
+
+#### Linux troubleshooting
+
+For `X11/extensions/Xrandr.h: No such file or directory`, install your
+distribution's XRandR development package. Older hxCodec builds reported
+`libvlc.so.5: file format not recognized; treating as linker script`.
+The current setup pins hxVLC; check the installed VLC libraries and active
+haxelib versions when diagnosing a linker error.
 
 ---
 
