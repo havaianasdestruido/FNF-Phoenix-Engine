@@ -43,6 +43,19 @@ class PyCharacterLib
 					return PlayState.instance.boyfriendGroup.y;
 			}
 		});
+		/** Return the active animation name for a gameplay character. */
+		PythonScript.registerFunction("getPlayingCharacterAnim", function(type:String):String {
+			final character:Character = switch (type.toLowerCase()) {
+				case 'dad' | 'opponent': PlayState.instance.dad;
+				case 'gf' | 'girlfriend': PlayState.instance.gf;
+				default: PlayState.instance.boyfriend;
+			};
+			return character != null && character.animation.curAnim != null ? character.animation.curAnim.name : '';
+		});
+		/** Check whether an explicit character data file is available. */
+		PythonScript.registerFunction("characterExists", function(name:String):Bool {
+			return name != null && name.length > 0 && backend.Paths.characterFileText(name, '__phoenix_missing_character__') != null;
+		});
 		PythonScript.registerFunction("setCharacterY", function(type:String, value:Float) {
 			switch(type.toLowerCase()) {
 				case 'dad' | 'opponent':

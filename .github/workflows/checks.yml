@@ -130,6 +130,9 @@ jobs:
       - name: Achievement callbacks in HScript
         run: bash tests/haxe/run-achievement-script-parity.sh
 
+      - name: Character animation and existence readers
+        run: bash tests/haxe/run-character-readers.sh
+
   stage-editor:
     name: Stage editor spec
     runs-on: ubuntu-latest
