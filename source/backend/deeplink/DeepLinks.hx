@@ -48,6 +48,10 @@ class DeepLinks
     #end
   }
 
+  /**
+   * Validate and queue an incoming Phoenix URI for the next safe menu update.
+   * @param uri Raw platform or command-line URI.
+   */
   public static function receive(uri:String):Void
   {
     var parsed = PhoenixURI.parseEx(uri);
@@ -56,16 +60,6 @@ class DeepLinks
     var legacy = PhoenixURI.parse(uri);
     pending = legacy;
     pendingEx = parsed;
-    // Notify Lua/HScript listeners
-    try
-    {
-      var asString:String = uri;
-      FlxG.signals.postUpdate.addOnce(function() {
-        // Expose to scripts via global event — does not navigate automatically
-        // beyond the built-in dispatch() below.
-      });
-    }
-    catch (e:Dynamic) {}
   }
 
   /** Subscribers for parsed URI data (Lua/HScript can listen via `onDeepLink`). */
