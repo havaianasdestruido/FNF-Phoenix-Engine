@@ -208,7 +208,7 @@ class GameCallbacks
 		});
 		/** Return the number of active player sides (one or two). */
 		FunkinLua.registerFunction("getPlayerCount", function():Int {
-			return PlayState.instance.bothSides ? 2 : 1;
+			return PlayState.bothSides ? 2 : 1;
 		});
 		FunkinLua.registerFunction("getCharacterX", function(type:String) {
 			switch(type.toLowerCase()) {
