@@ -93,11 +93,12 @@ class PlayStateCountdown
 			state.startedCountdown = true;
 			if (state.mobileControls != null)
 				state.mobileControls.visible = mobile.MobileControls.enabled;
-			Conductor.songPosition = -Conductor.crochet * 5;
+			final firstTick:Int = backend.CountdownStyle.firstTick(ClientPrefs.countdownStyle);
+			Conductor.songPosition = -Conductor.crochet * (5 - firstTick);
 			state.setOnLuas('startedCountdown', true);
 			if (state.hasActiveScripts()) state.callOnLuas('onCountdownStarted');
 
-			var swagCounter:Int = 0;
+			var swagCounter:Int = firstTick;
 
 			if(PlayState.startOnTime < 0) PlayState.startOnTime = 0;
 
@@ -106,7 +107,7 @@ class PlayStateCountdown
 				PlayStatePlayback.setSongTime(state, PlayState.startOnTime - 350);
 				return;
 			}
-			else if (state.skipCountdown)
+			else if (state.skipCountdown || firstTick == 5)
 			{
 				PlayStatePlayback.setSongTime(state, 0);
 				return;
@@ -211,7 +212,7 @@ class PlayStateCountdown
 				if (state.hasActiveScripts()) state.callOnLuas('onCountdownTick', [swagCounter]);
 
 				swagCounter += 1;
-			}, 5);
+			}, 5 - firstTick);
 		}
 	}
 

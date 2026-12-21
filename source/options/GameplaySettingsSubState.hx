@@ -6,6 +6,7 @@ import flixel.input.keyboard.FlxKey;
 
 import backend.AccuracyPresets;
 import backend.ClientPrefs;
+import backend.CountdownStyle;
 import backend.Conductor; // #43
 import backend.GamepadDeadzone;
 import backend.KeyLayoutPreset;
@@ -81,6 +82,17 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 		option.maxValue = 30;
 		option.changeValue = 1;
 		option.decimals = 0;
+		addOption(option);
+
+		option = new Option('Countdown Style:',
+			'Choose the length of the song introduction countdown.',
+			'countdownStyle', 'string', CountdownStyle.NORMAL,
+			[CountdownStyle.NORMAL, CountdownStyle.SHORT, CountdownStyle.OFF]);
+		addOption(option);
+
+		option = new Option('Pause on Controller Disconnect',
+			'Pause the song when the active controller disconnects.',
+			'pauseOnControllerDisconnect', 'bool', true);
 		addOption(option);
 
 		//I'd suggest using "Downscroll" as an example for making your own option since it is the simplest here
