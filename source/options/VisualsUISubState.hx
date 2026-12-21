@@ -754,7 +754,21 @@ class VisualsUISubState extends BaseOptionsMenu
 			'discordRPC',
 			'bool',
 			true);
+		option.onChange = backend.DiscordClient.check;
 		addOption(option);
+
+		#if (hxdiscord_rpc && !android)
+		var option:Option = new Option('Discord Auto Reconnect',
+			'Automatically retry Discord Rich Presence after a disconnection. Turning this on also retries the connection.',
+			'discordAutoReconnect',
+			'bool',
+			true);
+		option.onChange = function() {
+			if (ClientPrefs.discordAutoReconnect && ClientPrefs.discordRPC)
+				backend.DiscordClient.retryConnection();
+		};
+		addOption(option);
+		#end
 		#end
 
 		var option:Option = new Option('Use Psych Engine\'s Crash Window',

@@ -47,8 +47,8 @@ class DiscordClient
 
 	public static function check()
 	{
-		if(ClientPrefs.discordRPC) initialize();
-		else if(isInitialized) shutdown();
+		if (ClientPrefs.discordRPC && !isInitialized) initialize();
+		else if (!ClientPrefs.discordRPC && isInitialized) shutdown();
 	}
 
 	public static function prepare()
@@ -104,7 +104,7 @@ class DiscordClient
 	private static function onDisconnected(errorCode:Int, message:ConstCharStar):Void
 	{
 		trace('Discord: Disconnected ($errorCode: ${cast(message, String)})');
-		if (ClientPrefs.discordRPC && !reconnectPending)
+		if (ClientPrefs.discordRPC && ClientPrefs.discordAutoReconnect && !reconnectPending)
 			scheduleReconnect();
 	}
 
@@ -115,6 +115,7 @@ class DiscordClient
 	 */
 	static function scheduleReconnect():Void
 	{
+		if (!ClientPrefs.discordAutoReconnect) return;
 		if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS)
 		{
 			trace('Discord: Reconnect attempts exhausted (${MAX_RECONNECT_ATTEMPTS}), giving up until next manual toggle');
@@ -129,12 +130,14 @@ class DiscordClient
 		sys.thread.Thread.create(() ->
 		{
 			Sys.sleep(delay);
+			if (!reconnectPending) return;
 			reconnectPending = false;
-			if (!ClientPrefs.discordRPC || isInitialized)
+			if (!ClientPrefs.discordRPC || !ClientPrefs.discordAutoReconnect)
 				return;
 			trace('Discord: Attempting reconnect ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}');
 			try
 			{
+				if (isInitialized) shutdown();
 				initialize();
 			}
 			catch (e:Dynamic)
