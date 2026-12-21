@@ -206,13 +206,9 @@ class PlayStateAndroidMedia
 		// so Media3 clients (lock screen, Auto) see smooth progress between Haxe ticks.
 		var now:Float = haxe.Timer.stamp();
 		var elapsedMs:Float = (now - lastPlaybackTime) * 1000;
-		var basePosition:Float = Conductor.songPosition > 0 ? Conductor.songPosition : 0;
 		// If the engine's reported position is close to our predicted one, use predicted
 		// to avoid 500ms-step jitter; otherwise resync to engine truth.
-		var predicted:Float = lastPlaybackPosition + elapsedMs * state.playbackRate;
-		var position:Float = basePosition;
-		if (state.playbackRate != 0 && Math.abs(basePosition - predicted) < 800)
-			position = predicted;
+		var position:Float = backend.MediaPlaybackClock.position(Conductor.songPosition, lastPlaybackPosition, elapsedMs, state.playbackRate);
 		lastPlaybackPosition = position;
 		lastPlaybackTime = now;
 
