@@ -294,7 +294,7 @@ class GameOverSubstate extends MusicBeatSubstate
 
 		if(!isEnding)
 		{
-			if (controls.ACCEPT)
+			if (restartInput.update(ClientPrefs.deathRestart, controls.ACCEPT, controls.ACCEPT_P, elapsed))
 			{
 				endGameOver();
 			}
@@ -345,6 +345,8 @@ class GameOverSubstate extends MusicBeatSubstate
 		if (parentPlayState.hasActiveScripts()) parentPlayState.callOnLuas('onUpdatePost', [elapsed]);
 	}
 
+	/** Tracks the selected restart input while the game-over screen is open. */
+	var restartInput:backend.DeathRestartInput = new backend.DeathRestartInput();
 	var isEnding:Bool = false;
 	function coolStartDeath(?volume:Float = 1):Void
 	{
