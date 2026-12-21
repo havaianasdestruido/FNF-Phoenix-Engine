@@ -26,15 +26,22 @@ enum UpdateCheckResult
  */
 class UpdateChecker
 {
+  /** Latest release found by the last successful check. */
   public static var latestRelease(default, null):Null<PhoenixRelease> = null;
   public static var checking(default, null):Bool = false;
 
   static var lastResult:Null<UpdateCheckResult> = null;
   static var lastIncludePrereleases:Bool = false;
   static var callbacks:Array<UpdateCheckResult->Void> = [];
+  #if lime
+  static var requestElapsed:Float = 0;
+  static var requestGeneration:Int = 0;
+  #end
+  #if lime
+  static var polling:Bool = false;
+  #end
   #if (lime && sys && target.threaded)
   static var messages:Deque<Dynamic> = new Deque<Dynamic>();
-  static var polling:Bool = false;
   #end
 
   public static function check(callback:UpdateCheckResult->Void, force:Bool = false):Void
@@ -51,23 +58,29 @@ class UpdateChecker
     startRequest();
   }
 
+  /** Start a new request and attach the in-game deadline watchdog. */
   static function startRequest():Void
   {
+    #if lime
+    requestElapsed = 0;
+    requestGeneration++;
+    final generation:Int = requestGeneration;
+    if (Application.current != null && !polling)
+    {
+      Application.current.onUpdate.add(poll);
+      polling = true;
+    }
+    #end
     #if (lime && sys && target.threaded)
     try
     {
       if (Application.current != null)
       {
-        if (!polling)
-        {
-          Application.current.onUpdate.add(poll);
-          polling = true;
-        }
         Thread.create(function() {
           performRequest(function(data) {
-            messages.add({data: data, error: null});
+            messages.add({data: data, error: null, generation: generation});
           }, function(error) {
-            messages.add({data: null, error: error});
+            messages.add({data: null, error: error, generation: generation});
           });
         });
         return;
@@ -83,13 +96,32 @@ class UpdateChecker
     performRequest(function(data) finish(data, null), function(error) finish(null, error));
   }
 
-  #if (lime && sys && target.threaded)
+  #if lime
+  /**
+   * Drain a native response or time out a request that stopped responding.
+   * @param delta Seconds since the previous application update.
+   */
   static function poll(_delta:Float):Void
   {
+    if (!checking) return;
+    requestElapsed += _delta;
+    #if (sys && target.threaded)
     var message:Dynamic = messages.pop(false);
-    if (message == null) return;
-    stopPolling();
-    finish(message.data, message.error);
+    while (message != null && message.generation != requestGeneration)
+      message = messages.pop(false);
+    if (message != null)
+    {
+      stopPolling();
+      finish(message.data, message.error);
+      return;
+    }
+    #end
+    if (UpdateCheckPolicy.timedOut(requestElapsed))
+    {
+      requestGeneration++;
+      stopPolling();
+      finish(null, 'Timed out waiting for GitHub.');
+    }
   }
 
   static function stopPolling():Void
@@ -137,8 +169,16 @@ class UpdateChecker
     }
   }
 
+  /**
+   * Resolve the pending callbacks and update the successful session cache.
+   * @param data GitHub release feed JSON, when the request succeeded.
+   * @param error Transport or timeout failure, when present.
+   */
   static function finish(data:Null<String>, error:Null<String>):Void
   {
+    #if lime
+    stopPolling();
+    #end
     checking = false;
     // Read the current setting when the response arrives, even if the player
     // changed it while the request was in flight. Cache results per policy.
@@ -166,7 +206,15 @@ class UpdateChecker
           Failed("GitHub returned an invalid release list.");
       };
     }
-    lastResult = result;
+    // A transient network/API error or malformed feed must not poison later visits.
+    // Successful answers remain cached for the session to avoid request spam.
+    final succeeded:Bool = switch (result)
+    {
+      case Failed(_): false;
+      default: true;
+    };
+    if (!succeeded) latestRelease = null;
+    lastResult = UpdateCheckPolicy.shouldCache(succeeded) ? result : null;
     final pending:Array<UpdateCheckResult->Void> = callbacks;
     callbacks = [];
     for (callback in pending)

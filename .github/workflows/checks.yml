@@ -89,6 +89,9 @@ jobs:
       - name: Command line launch options (docopt-ng)
         run: bash tests/haxe/run-command-line.sh
 
+      - name: GitHub update checker retries after failures and times out
+        run: bash tests/haxe/run-update-check-policy.sh
+
   stage-editor:
     name: Stage editor spec
     runs-on: ubuntu-latest
