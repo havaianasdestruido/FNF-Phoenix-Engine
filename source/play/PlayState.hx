@@ -1523,6 +1523,13 @@ class PlayState extends MusicBeatState
 		msTxt = new MSText(camHUD);
 		insert(members.indexOf(strumLineNotes), msTxt);
 
+		if (ClientPrefs.hitErrorBar && !ClientPrefs.hideHud)
+		{
+			final errorBar = new objects.HitErrorBar(hitOffsets, Conductor.safeZoneOffset, ClientPrefs.downScroll);
+			errorBar.cameras = [camHUD];
+			add(errorBar);
+		}
+
 		judgeTxt = new JudgeText(camHUD);
 		add(judgeTxt);
 
