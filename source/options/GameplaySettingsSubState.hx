@@ -8,6 +8,7 @@ import backend.AccuracyPresets;
 import backend.ClientPrefs;
 import backend.Conductor; // #43
 import backend.GamepadDeadzone;
+import backend.KeyLayoutPreset;
 import objects.Note;
 import shaders.CrossFade;
 
@@ -54,6 +55,18 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 			'link',
 			false);
 		option.onChange = openInputTester;
+		addOption(option);
+
+		option = new Option('Apply DFJK Keybinds',
+			'Sets the four note lanes to D F J K, with arrow keys as alternates.\nOther controls stay unchanged.',
+			'dfjkPreset', 'link', false);
+		option.onChange = applyDfjkPreset;
+		addOption(option);
+
+		option = new Option('Apply WASD Keybinds',
+			'Sets the four note lanes to A S W D, with arrow keys as alternates.\nOther controls stay unchanged.',
+			'wasdPreset', 'link', false);
+		option.onChange = applyWasdPreset;
 		addOption(option);
 
 		//I'd suggest using "Downscroll" as an example for making your own option since it is the simplest here
@@ -380,6 +393,31 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 		addBackupOptions();
 
 		super();
+	}
+
+	/** Apply the DFJK note layout. */
+	function applyDfjkPreset():Void
+	{
+		applyKeyPreset([D, F, J, K]);
+	}
+
+	/** Apply the WASD note layout. */
+	function applyWasdPreset():Void
+	{
+		applyKeyPreset([A, S, W, D]);
+	}
+
+	/**
+	 * Apply a note layout and persist the controls.
+	 * @param keys Primary keys in lane order.
+	 */
+	function applyKeyPreset(keys:Array<FlxKey>):Void
+	{
+		if (KeyLayoutPreset.apply(ClientPrefs.keyBinds, keys, [LEFT, DOWN, UP, RIGHT]))
+		{
+			ClientPrefs.reloadControls();
+			ClientPrefs.saveSettings();
+		}
 	}
 
 	function openInputTester():Void
