@@ -172,7 +172,13 @@ class Achievements {
 	public static function get_showingPopups()
 		return _popups.length > 0;
 
+	/** Show an achievement notification using the player's display preference. */
 	public static function startPopup(achieve:String, endFunc:Void->Void = null) {
+		if (!AchievementPopupStyle.visible(ClientPrefs.achievementPopups))
+		{
+			if (endFunc != null) endFunc();
+			return;
+		}
 		for (popup in _popups)
 		{
 			if(popup == null) continue;

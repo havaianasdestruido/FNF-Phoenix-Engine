@@ -681,6 +681,13 @@ class VisualsUISubState extends BaseOptionsMenu
 			ClientPrefs.saveSettings();
 		};
 
+		#if ACHIEVEMENTS_ALLOWED
+		var popupOption:Option = new Option('Achievement Popups',
+			'Choose full, compact, or hidden achievement notifications.',
+			'achievementPopups', 'string', 'Full', ['Full', 'Compact', 'Off']);
+		addOption(popupOption);
+		#end
+
 		var option:Option = new Option('Alphabet Style:',
 			"How the alphabet draws menu text.\nFont: glyphs from a real font, crisp at any size.\nImage: the classic alphabet spritesheet.",
 			'alphabetStyle',

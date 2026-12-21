@@ -189,6 +189,8 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var discordRPC:Bool = true;
 	/** Automatically retry disconnected Discord Rich Presence sessions. */
 	public static var discordAutoReconnect:Bool = true;
+	/** Achievement notification display mode: Full, Compact, or Off. */
+	public static var achievementPopups:String = 'Full';
 	public static var peOGCrash:Bool = false;
 	//How the alphabet (menu text) is drawn — Options -> Visuals and UI. 'Font' rasterizes
 	//glyphs from alphabetFont; 'Image' keeps the classic images/alphabet spritesheet.

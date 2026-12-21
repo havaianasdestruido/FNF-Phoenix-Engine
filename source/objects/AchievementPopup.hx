@@ -12,6 +12,8 @@ class AchievementPopup extends openfl.display.Sprite {
 	public var onFinish:Void->Void = null;
 	var alphaTween:FlxTween;
 	var lastScale:Float = 1;
+	/** Scale applied to this notification in compact mode. */
+	var displayScale:Float = 1;
 	public function new(achieve:String, onFinish:Void->Void)
 	{
 		super();
@@ -86,7 +88,8 @@ class AchievementPopup extends openfl.display.Sprite {
 		FlxG.game.addChild(this); //Don't add it below mouse, or it will disappear once the game changes states
 
 		// fix scale
-		lastScale = (FlxG.stage.stageHeight / FlxG.height);
+		displayScale = backend.AchievementPopupStyle.scale(ClientPrefs.achievementPopups);
+		lastScale = (FlxG.stage.stageHeight / FlxG.height) * displayScale;
 		this.x = 20 * lastScale;
 		this.y = -130 * lastScale;
 		this.scaleX = lastScale;
@@ -142,7 +145,7 @@ class AchievementPopup extends openfl.display.Sprite {
 
 	private function onResize(e:Event)
 	{
-		var mult = (FlxG.stage.stageHeight / FlxG.height);
+		var mult = (FlxG.stage.stageHeight / FlxG.height) * displayScale;
 		scaleX = mult;
 		scaleY = mult;
 
