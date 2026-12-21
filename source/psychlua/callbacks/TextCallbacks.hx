@@ -49,6 +49,38 @@ class TextCallbacks
 			LuaUtils.luaTrace(funk.lua, "setTextWidth | Object " + tag + " doesn't exist!", false, false, FlxColor.RED);
 			return false;
 		});
+		/**
+		 * Set the fixed height of a registered Lua text object.
+		 * @param tag Text object tag.
+		 * @param height Fixed text field height in pixels.
+		 * @return True when the tagged text object exists.
+		 */
+		FunkinLua.registerFunction("setTextHeight", function(tag:String, height:Float) {
+			var obj:FlxText = FunkinLua.getTextObject(tag);
+			if(obj != null)
+			{
+				obj.fieldHeight = height;
+				return true;
+			}
+			LuaUtils.luaTrace(funk.lua, "setTextHeight | Object " + tag + " doesn't exist!", false, false, FlxColor.RED);
+			return false;
+		});
+		/**
+		 * Set whether a registered Lua text object sizes itself to its contents.
+		 * @param tag Text object tag.
+		 * @param autoSize Whether the field should resize to fit its text.
+		 * @return True when the tagged text object exists.
+		 */
+		FunkinLua.registerFunction("setTextAutoSize", function(tag:String, autoSize:Bool) {
+			var obj:FlxText = FunkinLua.getTextObject(tag);
+			if(obj != null)
+			{
+				obj.autoSize = autoSize;
+				return true;
+			}
+			LuaUtils.luaTrace(funk.lua, "setTextAutoSize | Object " + tag + " doesn't exist!", false, false, FlxColor.RED);
+			return false;
+		});
 		FunkinLua.registerFunction("setTextBorder", function(tag:String, size:Int, color:String) {
 			var obj:FlxText = FunkinLua.getTextObject(tag);
 			if(obj != null)
