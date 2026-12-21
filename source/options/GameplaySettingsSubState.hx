@@ -69,6 +69,20 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 		option.onChange = applyWasdPreset;
 		addOption(option);
 
+		option = new Option('Freeplay Auto-Preview',
+			'Play a short instrumental preview when the highlighted song settles.',
+			'freeplayAutoPreview', 'bool', false);
+		addOption(option);
+
+		option = new Option('Freeplay Preview Length',
+			'Sets the duration of automatic Freeplay previews in seconds.',
+			'freeplayPreviewLength', 'float', 10);
+		option.minValue = 2;
+		option.maxValue = 30;
+		option.changeValue = 1;
+		option.decimals = 0;
+		addOption(option);
+
 		//I'd suggest using "Downscroll" as an example for making your own option since it is the simplest here
 		var option:Option = new Option('Downscroll', //Name
 			'If checked, notes go Down instead of Up, simple enough.', //Description
