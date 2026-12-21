@@ -439,8 +439,17 @@ class CoolUtil
 		return Math.max(min, Math.min(max, value));
 	}
 
+	/**
+	 * Read a newline-delimited text file, returning an empty list when absent.
+	 * Mod-root paths are checked before the filesystem is queried.
+	 * @param path Filesystem path or embedded asset path.
+	 * @return Trimmed, non-empty lines from the file.
+	 */
 	inline public static function coolTextFile(path:String):Array<String>
 	{
+		#if (sys && MODS_ALLOWED)
+		if (path != null && path.startsWith('mods/') && path.length > 5 && !ModPathPolicy.isSafeRelative(path.substr(5))) return [];
+		#end
 		var daList:String = null;
 		#if (sys && MODS_ALLOWED)
 		if (FileSystem.exists(path))

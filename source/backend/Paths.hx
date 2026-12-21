@@ -1840,10 +1840,19 @@ class Paths
   }
 
   #if MODS_ALLOWED
-  // Loads mods.
+  /**
+   * Resolve a relative path beneath the active mods root.
+   * @param key Relative mod path, or an empty string for the root.
+   * @return A path under the mods root. Unsafe input maps to an inert sentinel.
+   */
   inline static public function mods(key:String = '')
   {
-    return (RecoveryBoot.modsDisabled() ? RecoveryBoot.disabledModsPath() : 'mods/') + key;
+    final root:String = RecoveryBoot.modsDisabled() ? RecoveryBoot.disabledModsPath() : 'mods/';
+    if (key == null || key.length == 0) return root;
+    final hasTrailingSeparator:Bool = StringTools.endsWith(key, '/') || StringTools.endsWith(key, '\\');
+    final relative:Null<String> = ModPathPolicy.normalizeRelative(key);
+    if (relative == null) return root + '__invalid_mod_path__';
+    return root + relative + (hasTrailingSeparator ? '/' : '');
   }
 
   // Loads fonts in mods/fonts.

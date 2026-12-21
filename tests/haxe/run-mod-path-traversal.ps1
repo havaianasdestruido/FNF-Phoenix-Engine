@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+Set-Location $root
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid().ToString())
 try {
   New-Item -ItemType Directory -Path (Join-Path $temp 'backend') | Out-Null

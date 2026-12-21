@@ -141,6 +141,11 @@ class WeekData
         var listOfWeeks:Array<String> = CoolUtil.coolTextFile(directory + 'weekList.txt');
         for (daWeek in listOfWeeks)
         {
+          if (!ModPathPolicy.isSafeSingleSegment(daWeek))
+          {
+            VLog.log('WeekData', 'Skipped unsafe week identifier in $directory');
+            continue;
+          }
           var path:String = directory + daWeek + '.json';
           if (sys.FileSystem.exists(path))
           {
@@ -150,6 +155,7 @@ class WeekData
 
         for (file in FileSystem.readDirectory(directory))
         {
+          if (!ModPathPolicy.isSafeSingleSegment(file)) continue;
           var path = haxe.io.Path.join([directory, file]);
           if (!sys.FileSystem.isDirectory(path) && file.endsWith('.json'))
           {
@@ -255,7 +261,8 @@ class WeekData
     Mods.currentModDirectory = '';
     if (data != null && data.folder != null && data.folder.length > 0)
     {
-      Mods.currentModDirectory = data.folder;
+      if (ModPathPolicy.isSafeFolderName(data.folder)) Mods.currentModDirectory = data.folder;
+      else VLog.log('WeekData', 'Ignored unsafe mod folder on selected week: ${data.folder}');
     }
   }
 }

@@ -152,6 +152,17 @@ class ModPathPolicy
 	}
 
 	/**
+	 * Check a single filesystem name without applying reserved mod-folder rules.
+	 * @param name Untrusted filename or week identifier.
+	 * @return True when the value is exactly one safe relative path segment.
+	 */
+	public static function isSafeSingleSegment(name:String):Bool
+	{
+		if(name == null || name.length == 0 || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) return false;
+		return normalizeRelative(name) == name;
+	}
+
+	/**
 	 * Joins `relative` under `base` after validating both, so the result is
 	 * guaranteed to stay inside `base`.
 	 *
