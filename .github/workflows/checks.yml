@@ -104,6 +104,9 @@ jobs:
       - name: Hit timing bar mapping
         run: bash tests/haxe/run-hit-error-bar-math.sh
 
+      - name: Hit rating popup line visibility
+        run: bash tests/haxe/run-popup-lines.sh
+
       - name: Malformed chart validation
         run: bash tests/haxe/run-chart-validation.sh
 
