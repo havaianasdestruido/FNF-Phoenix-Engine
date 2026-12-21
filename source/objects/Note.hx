@@ -466,7 +466,7 @@ class Note extends FlxSprite
 			angle = strum.direction - 90 + strum.angle + offsetAngle;
 
 		if(copyAlpha)
-			alpha = strum.alpha * multAlpha;
+			alpha = strum.alpha * multAlpha * backend.SustainOpacity.multiplier(isSustainNote, isSustainEnd, ClientPrefs.sustainBodyAlpha);
 
 		if(copyX)
 			x = strum.x + offsetX + Math.cos(strum.direction * Math.PI / 180) * distance;

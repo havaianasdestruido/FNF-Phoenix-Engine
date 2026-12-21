@@ -74,6 +74,8 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	/** Internal marker: first-run performance setup has already been considered. */
 	public static var firstRunPerformanceVersion:Int = 0;
 	public static var oppNoteAlpha:Float = 0.65;
+	/** Opacity multiplier for sustain bodies, independent of note heads and tails. */
+	public static var sustainBodyAlpha:Float = 1;
 	/**
 	 * Darkness of the screen-fixed overlay drawn over the stage and the
 	 * characters, so a busy background cannot hide the arrows. 0 = off (the

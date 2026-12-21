@@ -139,6 +139,16 @@ class VisualsUISubState extends BaseOptionsMenu
 		option.decimals = 2;
 		addOption(option);
 
+		var option:Option = new Option('Sustain Body Opacity',
+			'Adjusts the visibility of hold bodies without changing note heads or ends.',
+			'sustainBodyAlpha', 'percent', 1);
+		option.minValue = 0;
+		option.maxValue = 1;
+		option.changeValue = 0.05;
+		option.decimals = 2;
+		option.scrollSpeed = 1.2;
+		addOption(option);
+
 		// One black quad over camGame only (stage + characters), under the notes and
 		// the HUD. 0% = off, which is the default, so nothing changes for players
 		// who never open this menu. See play.helpers.PlayStateStageDim.
