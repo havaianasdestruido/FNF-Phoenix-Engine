@@ -258,6 +258,16 @@ class HScript
 		{
 			if(func != null) set(name, func);
 		}
+		#if ACHIEVEMENTS_ALLOWED
+		// HScript inherits Lua's callback table, but achievement callbacks capture
+		// a Lua state. Replace those entries with runtime-neutral engine methods.
+		set('getAchievementScore', Achievements.getScore);
+		set('setAchievementScore', Achievements.setScore);
+		set('addAchievementScore', Achievements.addScore);
+		set('unlockAchievement', Achievements.unlock);
+		set('isAchievementUnlocked', Achievements.isUnlocked);
+		set('achievementExists', Achievements.exists);
+		#end
 		seedScriptApi();
 		CustomSubstate.implementHScript(this);
 		for (name => func in customFunctions)

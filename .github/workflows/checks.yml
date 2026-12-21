@@ -127,6 +127,9 @@ jobs:
       - name: Script beat readers and runtime parity
         run: bash tests/haxe/run-script-beat-readers.sh
 
+      - name: Achievement callbacks in HScript
+        run: bash tests/haxe/run-achievement-script-parity.sh
+
   stage-editor:
     name: Stage editor spec
     runs-on: ubuntu-latest
