@@ -49,6 +49,9 @@ typedef ModZipEntry =
 	/** Zip compression method: 0 = stored, 8 = deflate. */
 	var compression:Int;
 
+	/** CRC-32 of the uncompressed entry contents. */
+	var crc32:Int;
+
 	/** Compressed size in bytes (kept as Float so Zip64 fields cannot overflow). */
 	var compressedSize:Float;
 
@@ -135,13 +138,13 @@ typedef ModZipLayout =
 class ModZipInstaller
 {
 	/** Largest `.zip` accepted, in bytes. */
-	public static inline final MAX_ARCHIVE_BYTES:Int = 512 * 1024 * 1024;
+	public static inline final MAX_ARCHIVE_BYTES:Int = 64 * 1024 * 1024;
 
 	/** Largest single decompressed file accepted, in bytes. */
-	public static inline final MAX_ENTRY_BYTES:Float = 128 * 1024 * 1024;
+	public static inline final MAX_ENTRY_BYTES:Float = 32 * 1024 * 1024;
 
 	/** Largest total decompressed size accepted, in bytes. */
-	public static inline final MAX_EXPANDED_BYTES:Float = 1024 * 1024 * 1024;
+	public static inline final MAX_EXPANDED_BYTES:Float = 128 * 1024 * 1024;
 
 	/** Largest number of central-directory entries accepted. */
 	public static inline final MAX_ENTRY_COUNT:Int = 4096;
@@ -209,6 +212,8 @@ class ModZipInstaller
 	{
 		var result:ModZipInstallResult = {ok: false, folder: '', name: '', files: 0, error: ''};
 		var staging:String = '';
+		var backup:String = '';
+		var target:String = '';
 
 		try
 		{
@@ -219,7 +224,7 @@ class ModZipInstaller
 			if(!FileSystem.exists(directory)) FileSystem.createDirectory(directory);
 			if(!FileSystem.isDirectory(directory)) throw 'The mods directory is unavailable.';
 
-			var target:String = directory + '/' + plan.folder;
+			target = directory + '/' + plan.folder;
 			if(FileSystem.exists(target) && !replaceExisting)
 				throw 'A mod named "${plan.folder}" is already installed. Replace it or remove it first.';
 
@@ -250,7 +255,11 @@ class ModZipInstaller
 			if(!validatePack(packText, packValidator))
 				throw 'The mod pack.json is not a valid JSON object. Fix the mod, then import it again.';
 
-			if(FileSystem.exists(target)) deleteDirectory(target);
+			if(FileSystem.exists(target))
+			{
+				backup = directory + '/' + STAGING_PREFIX + 'backup-' + Std.random(100000);
+				FileSystem.rename(target, backup);
+			}
 			try
 			{
 				FileSystem.rename(staging, target);
@@ -270,6 +279,12 @@ class ModZipInstaller
 					throw copyError;
 				}
 			}
+			if(backup.length > 0)
+			{
+				// The replacement is committed. Failure to remove the retained copy
+				// must not roll the new install back after cleanup has begun.
+				try deleteDirectory(backup) catch(cleanupError:Dynamic) {}
+			}
 			staging = '';
 
 			result.ok = true;
@@ -279,6 +294,16 @@ class ModZipInstaller
 		}
 		catch(e:Dynamic)
 		{
+			if(backup.length > 0 && FileSystem.exists(backup))
+			{
+				try
+				{
+					if(FileSystem.exists(target)) deleteDirectory(target);
+					FileSystem.rename(backup, target);
+					backup = '';
+				}
+				catch(restoreError:Dynamic) {}
+			}
 			if(staging.length > 0)
 			{
 				try
@@ -332,6 +357,7 @@ class ModZipInstaller
 
 			var flags:Int = data.getUInt16(offset + 8);
 			var compression:Int = data.getUInt16(offset + 10);
+			var crc32:Int = data.getInt32(offset + 16);
 			var compressedSize:Float = readUInt32LE(data, offset + 20);
 			var uncompressedSize:Float = readUInt32LE(data, offset + 24);
 			var nameLength:Int = data.getUInt16(offset + 28);
@@ -377,6 +403,7 @@ class ModZipInstaller
 				path: path,
 				directory: isDirectory,
 				compression: compression,
+				crc32: crc32,
 				compressedSize: compressedSize,
 				uncompressedSize: uncompressedSize,
 				localOffset: localOffset
@@ -604,6 +631,8 @@ class ModZipInstaller
 
 		var parent:String = haxe.io.Path.directory(destination);
 		if(parent.length > 0 && !FileSystem.exists(parent)) FileSystem.createDirectory(parent);
+		if(haxe.crypto.Crc32.make(contents) != entry.crc32)
+			throw 'CRC mismatch for "${entry.path}".';
 		File.saveBytes(destination, contents);
 	}
 

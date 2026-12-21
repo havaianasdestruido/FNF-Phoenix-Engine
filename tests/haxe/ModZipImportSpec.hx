@@ -58,7 +58,7 @@ class ModZipImportSpec
 				compressed: false,
 				dataSize: data.length,
 				data: data,
-				crc32: null
+				crc32: haxe.crypto.Crc32.make(data)
 			});
 		}
 
@@ -104,6 +104,8 @@ class ModZipImportSpec
 		testRejectsUnsafeArchives();
 		testRejectsInvalidPack();
 		testReplacesExistingFolderOnRequest();
+		testRejectsCrcMismatchAndPreservesReplacement();
+		testResourceCaps();
 		testInspectReportsConflict();
 
 		deleteDirectory(WORK);
@@ -297,6 +299,55 @@ class ModZipImportSpec
 		check(stagingLeftovers(directory) == 0, 'staging cleaned up after a replace');
 	}
 
+	/** Checks CRC rejection, cleanup and preservation of the installed mod. */
+	static function testRejectsCrcMismatchAndPreservesReplacement():Void
+	{
+		var directory:String = resetWorkDirectory();
+		var first:Bytes = zip([{name: 'pack.json', data: '{"name":"v1"}'}]);
+		check(ModZipInstaller.importZip(first, 'Preserve.zip', directory).ok, 'install original before corrupt replacement');
+		var corrupt:Bytes = zip([{name: 'pack.json', data: '{"name":"v2"}'}]);
+		var entries = ModZipInstaller.readEntries(corrupt);
+		var crcOffset:Int = Std.int(entries[0].localOffset);
+		crcOffset += 30 + corrupt.getUInt16(crcOffset + 26) + corrupt.getUInt16(crcOffset + 28);
+		corrupt.set(crcOffset, corrupt.get(crcOffset) ^ 1);
+		var result = ModZipInstaller.importZip(corrupt, 'Preserve.zip', directory, null, null, true);
+		check(!result.ok && result.error.indexOf('CRC mismatch') >= 0, 'corrupt payload rejected by CRC');
+		check(File.getContent(directory + '/Preserve/pack.json').indexOf('v1') >= 0, 'old install remains after failed replacement');
+		check(stagingLeftovers(directory) == 0, 'staging and backup cleaned after CRC failure');
+	}
+
+	/** Verifies conservative archive and expanded-size ceilings. */
+	static function testResourceCaps():Void
+	{
+		check(ModZipInstaller.MAX_ARCHIVE_BYTES <= 64 * 1024 * 1024, 'archive cap is mobile bounded');
+		check(ModZipInstaller.MAX_ENTRY_BYTES <= 32 * 1024 * 1024, 'entry cap is mobile bounded');
+		check(ModZipInstaller.MAX_EXPANDED_BYTES <= 128 * 1024 * 1024, 'aggregate expansion cap is mobile bounded');
+		var directory:String = resetWorkDirectory();
+		var oversized = zip([{name: 'pack.json', data: '{"name":"Too big"}'}]);
+		// A forged uncompressed size is rejected during central-directory planning,
+		// before extraction allocates or writes anything.
+		var entry = ModZipInstaller.readEntries(oversized)[0];
+		var centralOffset = findCentralHeader(oversized);
+		oversized.set(centralOffset + 24, 0xFF);
+		oversized.set(centralOffset + 25, 0xFF);
+		oversized.set(centralOffset + 26, 0xFF);
+		oversized.set(centralOffset + 27, 0x07);
+		check(!ModZipInstaller.importZip(oversized, 'oversized.zip', directory).ok, 'oversized expanded entry rejected');
+		check(stagingLeftovers(directory) == 0, 'oversized entry creates no staging residue');
+	}
+
+	/**
+	 * Find a central-directory file header in a ZIP payload.
+	 * @param data Complete archive bytes.
+	 * @return Header offset, or -1 when absent.
+	 */
+	static function findCentralHeader(data:Bytes):Int
+	{
+		for(i in 0...data.length - 4)
+			if(data.getInt32(i) == 0x02014B50) return i;
+		return -1;
+	}
+
 	static function testInspectReportsConflict():Void
 	{
 		var directory:String = resetWorkDirectory();
@@ -330,6 +381,7 @@ class ModZipImportSpec
 				path: normalized,
 				directory: path.endsWith('/'),
 				compression: 0,
+				crc32: 0,
 				compressedSize: 0,
 				uncompressedSize: 0,
 				localOffset: 0
