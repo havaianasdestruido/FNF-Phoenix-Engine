@@ -115,6 +115,9 @@ jobs:
       - name: Mod ZIP importer security and replacement regressions
         run: bash tests/haxe/run-mod-zip.sh
 
+      - name: Mod path traversal checks
+        run: bash tests/haxe/run-mod-path-traversal.sh
+
   stage-editor:
     name: Stage editor spec
     runs-on: ubuntu-latest

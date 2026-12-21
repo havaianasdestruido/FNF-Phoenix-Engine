@@ -1933,17 +1933,28 @@ class Paths
 
   static public function modFolders(key:String)
   {
+    // Mod keys originate in charts, weeks, packs and scripts. Validate them
+    // before any candidate reaches FileSystem.exists(), including complete
+    // `mods/<folder>/...` paths used by mod icons.
+    var relativeKey:String = key;
+    if (relativeKey == null) return mods('__invalid_mod_path__');
+    if (relativeKey.startsWith('mods/')) relativeKey = relativeKey.substr(5);
+    relativeKey = ModPathPolicy.normalizeRelative(relativeKey);
+    if (relativeKey == null) return mods('__invalid_mod_path__');
+
     // A key that already points inside mods/ (e.g. a mod's `pack.png` icon,
     // passed as `mods/<folder>/pack.png`) is a complete path. Prepending the
     // mods root again would look for `mods/mods/...`, which never exists, so
     // the asset silently failed to load and every mod fell back to the
     // placeholder icon in the mods menu. Return it unchanged.
-    if (RecoveryBoot.modsDisabled()) return mods(key);
-    if (key.startsWith('mods/')) return key;
+    if (RecoveryBoot.modsDisabled()) return mods(relativeKey);
+    if (key.startsWith('mods/')) return mods(relativeKey);
 
     if (Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0)
     {
-      var fileToCheck:String = mods(Mods.currentModDirectory + '/' + key);
+      final currentPath:Null<String> = ModPathPolicy.resolveInside(Mods.currentModDirectory, relativeKey);
+      if (currentPath == null) return mods('__invalid_mod_path__');
+      var fileToCheck:String = mods(currentPath);
       if (FileSystem.exists(fileToCheck))
       {
         return fileToCheck;
@@ -1952,10 +1963,12 @@ class Paths
 
     for (mod in Mods.getGlobalMods())
     {
-      var fileToCheck:String = mods(mod + '/' + key);
+      final globalPath:Null<String> = ModPathPolicy.resolveInside(mod, relativeKey);
+      if (globalPath == null) continue;
+      var fileToCheck:String = mods(globalPath);
       if (FileSystem.exists(fileToCheck)) return fileToCheck;
     }
-    return mods(key);
+    return mods(relativeKey);
   }
 
   public static function getBackupFilePath(songPath:String, diff:String):String
