@@ -74,6 +74,7 @@ class Song
 
 	public static var psychV1Chart:Bool = false;
 
+	/** Convert an already validated chart from legacy fields to the current format. */
 	private static function onLoadJson(songJson:Dynamic) // Convert old charts to newest format
 	{
 		// Older charts (including built-in songs) omit these later-added string
@@ -223,6 +224,16 @@ class Song
 		}
 
 		var songJson:Dynamic = parseJSON(rawJson);
+		final chartError:Null<String> = ChartValidation.error(songJson);
+		if (chartError != null)
+		{
+			trace('Song "$folder/$jsonInput": invalid chart ($chartError), using an empty dummy chart.');
+			psychV1Chart = false;
+			final dummy:SwagSong = dummySong(folder);
+			if (!isEventChart) StageData.loadDirectory(dummy);
+			onLoadJson(dummy);
+			return dummy;
+		}
 		if(!isEventChart) StageData.loadDirectory(songJson);
 		onLoadJson(songJson);
 		return songJson;
