@@ -11,6 +11,10 @@ import objects.AlphabetFont;
 class ClientPrefs { //default settings if it can't find a save file containing your current settings
 	/** Song introduction countdown length. */
 	public static var countdownStyle:String = CountdownStyle.NORMAL;
+	/** Input behavior for restarting after a game over. */
+	public static var deathRestart:String = 'Tap';
+	/** Show recent hit timing offsets on the HUD. */
+	public static var hitErrorBar:Bool = false;
 	/** Automatically preview the selected Freeplay instrumental after a short delay. */
 	public static var freeplayAutoPreview:Bool = false;
 	/** Maximum automatic Freeplay preview duration in seconds. */

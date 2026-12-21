@@ -95,6 +95,16 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 			'pauseOnControllerDisconnect', 'bool', true);
 		addOption(option);
 
+		option = new Option('Restart on Game Over:',
+			'Choose how to restart after a game over.',
+			'deathRestart', 'string', 'Tap', ['Hold ACCEPT', 'Tap', 'Off']);
+		addOption(option);
+
+		option = new Option('Hit Error Bar',
+			'Show recent early and late hit timing offsets on the HUD.',
+			'hitErrorBar', 'bool', false);
+		addOption(option);
+
 		//I'd suggest using "Downscroll" as an example for making your own option since it is the simplest here
 		var option:Option = new Option('Downscroll', //Name
 			'If checked, notes go Down instead of Up, simple enough.', //Description
