@@ -612,8 +612,23 @@ class PlayState extends MusicBeatState
 		super.draw();
 	}
 
+	/** Pending controller disconnect handled on the gameplay update. */
+	var controllerDisconnectPending:Bool = false;
+
+	/** Queue a disconnect for the next gameplay update. */
+	function onControllerDisconnected(device:Dynamic):Void
+	{
+		if (ClientPrefs.pauseOnControllerDisconnect && startedCountdown && !paused)
+			controllerDisconnectPending = true;
+	}
+
 	override public function create()
 	{
+		#if android
+		android.platform.AndroidGamepad.onDisconnected.add(onControllerDisconnected);
+		#else
+		FlxG.gamepads.deviceDisconnected.add(onControllerDisconnected);
+		#end
 		experimentalMemorySession = backend.LowMemory.policy().skipSongPreload;
 		songCharacterVisuals = ClientPrefs.charsAndBG;
 		metadataOnlyCharacters = backend.LowMemory.experimentalHudOnly();
@@ -2542,7 +2557,10 @@ class PlayState extends MusicBeatState
 			#end;
 
 
-		if (pauseTriggered && startedCountdown && canPause && !heyStopTrying)
+		final controllerPause = play.helpers.ControllerPausePolicy.shouldPause(ClientPrefs.pauseOnControllerDisconnect,
+			controllerDisconnectPending, startedCountdown, canPause, paused, endingSong, ffmpegMode || cpuControlled);
+		controllerDisconnectPending = false;
+		if ((pauseTriggered || controllerPause) && startedCountdown && canPause && !heyStopTrying)
 		{
 			final ret:Dynamic = callOnLuas('onPause', null, false);
 			#if (LUA_ALLOWED || PYTHON_ALLOWED)
@@ -3282,6 +3300,11 @@ class PlayState extends MusicBeatState
 	}
 
 	override function destroy() {
+		#if android
+		android.platform.AndroidGamepad.onDisconnected.remove(onControllerDisconnected);
+		#else
+		FlxG.gamepads.deviceDisconnected.remove(onControllerDisconnected);
+		#end
 		// A benchmark that is exited any way other than its own results screen
 		// (pause -> exit, crash, restart) must not strand the session with mods off.
 		backend.Benchmark.exitRun();
