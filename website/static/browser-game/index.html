@@ -4,6 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#14111b">
+    <!-- The game is a canvas application embedded by /play, not a documentation
+         page: keep it out of the index. scripts/stage-browser-game.mjs adds the
+         same directive to the real Lime build, and
+         scripts/check-canonical-urls.mjs fails the build when it is missing. -->
+    <meta name="robots" content="noindex, follow">
     <title>Phoenix Engine · Browser build</title>
     <style>
       :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #14111b; color: #f7f2fa; }

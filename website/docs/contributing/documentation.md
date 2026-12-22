@@ -194,6 +194,22 @@ none of it — which is exactly what happened while the config still said `githu
 build when any prerendered page advertises the wrong canonical. Change `site-config.mjs`
 (and the custom-domain settings in the repository's Pages configuration) together.
 
+The check goes further than the host, because a page can be excluded from the index even
+when its canonical sits on the right domain:
+
+- Every indexable page must canonicalise to **its own** URL, agree with `og:url` and carry
+  no `noindex`. A canonical that renames another page on the same host is still reported as
+  *"Alternate page with proper canonical tag"*.
+- `404.html` and the staged `/browser-game/` game must be `noindex, follow` instead: GitHub
+  Pages serves the 404 shell for every unknown path, and the game is a canvas with no text
+  that `/play` already describes.
+- `sitemap.txt` must list exactly the indexable pages' canonicals — no more, no fewer.
+
+The host root is outside this repository. `https://pato.is-a.dev/robots.txt` and
+`https://pato.is-a.dev/sitemap.xml` belong to the `havaianasdestruido.github.io` user site,
+and crawlers only read `robots.txt` at the host root, so the project's own sitemap has to be
+listed there (`website/README.md` keeps the checklist).
+
 ## When to update what
 
 | You changed | Update |
