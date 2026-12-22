@@ -90,8 +90,41 @@ The site is served from `https://pato.is-a.dev/FNF-Phoenix-Engine/`, and `url` +
 every `<link rel="canonical">`, `og:url`, sitemap entry and JSON-LD `url`/`image`
 from them; pointing them at `havaianasdestruido.github.io` made Google file the
 whole site (243 pages) as *"Alternate page with proper canonical tag"* and index
-nothing. `npm run postbuild` runs `scripts/check-canonical-urls.mjs`, which every
-prerendered page must pass; `tests/canonical-urls.test.mjs` covers it.
+nothing.
+
+The host alone is not enough. A page that declares *another* page's URL as its
+canonical — or that carries `noindex` — is filed as an alternate and never
+indexed either, so `scripts/check-canonical-urls.mjs` (run by `npm run postbuild`,
+after the sitemap is written) fails the build unless, for every prerendered file:
+
+| Page | Must |
+|---|---|
+| `index.html`, every docs/blog/page route | canonicalise to **its own** URL (`docs/intro.html` → `/docs/intro`, `index.html` → `/…/FNF-Phoenix-Engine/`), agree with `og:url`/`twitter:url`, and carry no `noindex` |
+| `404.html` | be `noindex, follow` — GitHub Pages serves this shell for every unknown path, and a self-canonical error page is the shape Google reports as a soft 404. Injected by the swizzled `src/theme/NotFound/index.js` |
+| `browser-game/index.html` | be `noindex, follow` — the staged Lime canvas is embedded by `/play` and has no text of its own; `scripts/stage-browser-game.mjs` injects the tag into the real build, and the local placeholder ships with it |
+
+`tests/canonical-urls.test.mjs` covers each rule, including a page whose
+canonical is on the right host but names a different page.
+
+### Outside this repository
+
+Two settings and two files live on the *domain root* — `havaianasdestruido/havaianasdestruido.github.io`
+and `havaianasdestruido/global-sitemap` — and no change here can reach them. They
+must agree with `site-config.mjs`, or Search Console keeps reporting the site:
+
+- The repository's Pages settings need **Enforce HTTPS** enabled, so `http://…/FNF-Phoenix-Engine/…`
+  redirects instead of answering 200 with an https canonical (an alternate page).
+- The repository **homepage** URL should be `https://pato.is-a.dev/FNF-Phoenix-Engine/`,
+  not the `http://` form.
+- `https://pato.is-a.dev/robots.txt` (served by the user site) must list
+  `https://pato.is-a.dev/FNF-Phoenix-Engine/sitemap.txt`. Crawlers only read
+  `/robots.txt` at the host root, so a `robots.txt` inside this project's base
+  path would be ignored — that is why none is shipped here.
+- `https://pato.is-a.dev/sitemap.xml` (also the user site) still lists ~945
+  `havaianasdestruido.github.io` URLs from October 2026. Every one of them
+  redirects to `pato.is-a.dev`, which Search Console reports as *"Page with
+  redirect"*. Regenerate or delete it, and keep `global-sitemap` crawled against
+  the custom domain.
 
 ## Sitemap
 
@@ -107,9 +140,17 @@ is the common workaround — it is a documented sitemap format, so crawlers read
 it the same way. The step fails the build when no URLs were found, so the site
 can never deploy without a sitemap.
 
+Every line must be the self-canonical of an indexable page, and every indexable
+page must appear: `scripts/check-canonical-urls.mjs` compares the file against
+the built HTML and fails the build on a missing or extra URL, because a sitemap
+entry that redirects, is noindexed or canonicalises elsewhere reproduces the
+very Search Console issues this page is about. The 404 shell and `/browser-game/`
+are therefore never listed.
+
 Submit `…/FNF-Phoenix-Engine/sitemap.txt` in Search Console and Bing Webmaster
 Tools. `tests/sitemap.test.mjs` covers the conversion, the entity decoding and
-the rejection of relative or off-site URLs.
+the rejection of relative or off-site URLs; `tests/canonical-urls.test.mjs`
+covers the comparison with the page canonicals.
 
 ## Dependency overrides
 

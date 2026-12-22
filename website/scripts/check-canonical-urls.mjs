@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Fails the build when a page advertises a canonical URL (or Open Graph URL)
- * that does not match the domain the site is actually served from.
+ * Fails the build when a prerendered page does not declare itself as its own
+ * canonical URL, or when the published sitemap disagrees with the pages.
  *
  *   node scripts/check-canonical-urls.mjs
  *
@@ -13,8 +13,18 @@
  * for the whole site (243 pages) and indexed none of the real pages. The build
  * itself was perfectly green, so nothing caught it — this check does.
  *
- * Runs after `npm run build`; the Pages workflow builds with `npm run build`,
- * so a mismatch breaks CI instead of silently de-indexing the docs again.
+ * A correct host is not enough on its own: a page whose canonical names a
+ * *different* page on the same host is still reported as an "alternate page"
+ * and never indexed. So every indexable page must canonicalise to its own URL,
+ * and every canonical must appear in `sitemap.txt` (a canonical that is missing
+ * from the sitemap is a page Google is asked to index but never told about).
+ *
+ * Pages that must never be indexed — the 404 shell and the staged HTML5 game —
+ * have to carry `noindex` instead, and must stay out of the sitemap.
+ *
+ * Runs after `npm run build` and after `generate-sitemap-txt.mjs`; the Pages
+ * workflow builds with `npm run build`, so a mismatch breaks CI instead of
+ * silently de-indexing the docs again.
  */
 
 import assert from 'node:assert/strict';
@@ -36,6 +46,21 @@ const propertyUrlPattern = (property) =>
 const ogUrlPattern = propertyUrlPattern('og:url');
 const twitterUrlPattern = propertyUrlPattern('twitter:url');
 const robotsPattern = /<meta\b(?=[^>]*\bname\s*=\s*["']?robots["']?(?=[\s>]))[^>]*>/gi;
+
+/**
+ * Directories copied verbatim into the build that are not pages of the
+ * documentation site. `browser-game/` holds the staged Lime HTML5 build — a
+ * canvas application embedded by `/play`, with no text of its own — so it is
+ * never indexed, but it must not be indexable either.
+ */
+export const NON_DOCUMENT_DIRS = new Set(['browser-game']);
+
+/**
+ * Prerendered files that are documents but must never be indexed. `404.html`
+ * is what GitHub Pages serves (with a 404 status) for every unknown path; a
+ * canonical pointing at it invites Google to index the error page as content.
+ */
+export const NON_INDEXABLE_PAGES = new Set(['404.html']);
 
 /** Reads the `content`/`href` of the first matching tag, decoded enough to compare. */
 function firstCapture(match) {
@@ -67,6 +92,45 @@ export function readPageUrls(html) {
     twitterUrl: firstCapture(head.match(twitterUrlPattern)),
     robots: [...head.matchAll(robotsPattern)].map(([tag]) => tag),
   };
+}
+
+/**
+ * True when a built `.html` file should be indexed and therefore belong to the
+ * sitemap. The 404 shell and anything under `NON_DOCUMENT_DIRS` are excluded.
+ *
+ * @param {string} relativePath Path relative to the build directory, `/`-separated.
+ * @returns {boolean}
+ */
+export function isIndexablePage(relativePath) {
+  const normalized = relativePath.replace(/^\.?\//, '');
+  if (NON_INDEXABLE_PAGES.has(normalized)) return false;
+  const [top] = normalized.split('/');
+  return !(normalized.includes('/') && NON_DOCUMENT_DIRS.has(top));
+}
+
+/**
+ * The URL a page must declare as its own canonical, given the deployment.
+ *
+ * Docusaurus runs with `trailingSlash: false`, so `docs/intro.html` is served at
+ * `/docs/intro` and the homepage at `/FNF-Phoenix-Engine/`.
+ *
+ * @param {string} relativePath Path relative to the build directory, `/`-separated.
+ * @param {{siteUrl?: string, baseUrl?: string}} [config]
+ * @returns {string} Absolute URL.
+ */
+export function pageUrlFor(relativePath, {siteUrl: root = siteUrl, baseUrl: prefix = baseUrl} = {}) {
+  const base = new URL(prefix, root);
+  const normalized = relativePath.replace(/^\.?\//, '');
+
+  if (normalized === 'index.html' || normalized === 'index.htm') return base.href;
+  if (normalized.endsWith('/index.html')) {
+    const directory = normalized.slice(0, -'index.html'.length);
+    return new URL(directory, base).href.replace(/\/$/, '');
+  }
+  if (normalized.endsWith('.html')) {
+    return new URL(normalized.slice(0, -'.html'.length), base).href;
+  }
+  return new URL(normalized, base).href;
 }
 
 /**
@@ -118,23 +182,73 @@ export function canonicalProblems(html, {siteUrl: root = siteUrl, baseUrl: prefi
 }
 
 /**
- * Directories that are copied verbatim into the build but are not pages of the
- * documentation site. `browser-game/` holds the staged Lime HTML5 build (an
- * iframe target with its own `<head>` and no Docusaurus metadata), so its
- * missing canonical is expected, not a regression.
+ * Checks one page for the invariants Google needs, given its position in the
+ * build. Indexable pages must canonicalise to themselves and must not be
+ * noindexed; the 404 shell and the staged game must be noindexed instead.
+ *
+ * @param {string} relativePath Path relative to the build directory.
+ * @param {string} html Page HTML.
+ * @param {{siteUrl?: string, baseUrl?: string}} [config]
+ * @returns {string[]} Human-readable problems; empty when the page is correct.
  */
-export const NON_DOCUMENT_DIRS = new Set(['browser-game']);
+export function pageProblems(relativePath, html, config = {}) {
+  const {canonical, robots} = readPageUrls(html);
+  const noIndexed = robots.some((tag) => /\bnoindex\b/i.test(tag));
 
-/** Recursively lists the documentation `.html` files under `dir`, relative to it. */
+  if (!isIndexablePage(relativePath)) {
+    return noIndexed
+      ? []
+      : ['page must be marked noindex so Google never treats it as content'];
+  }
+
+  const problems = canonicalProblems(html, config);
+  if (!canonical) return problems;
+
+  const expected = pageUrlFor(relativePath, config);
+  if (canonical !== expected) {
+    problems.push(
+      `canonical (${canonical}) is not the page's own URL (${expected}); `
+      + 'Google files such a page as "Alternate page with proper canonical tag" instead of indexing it',
+    );
+  }
+
+  return problems;
+}
+
+/**
+ * Compares the published sitemap with the indexable pages of the build.
+ *
+ * Every canonical must be listed (otherwise Google is never told the URL
+ * exists) and every listed URL must be an indexable page (a redirecting or
+ * noindexed entry reproduces the "Page with redirect" and "Soft 404" reports).
+ *
+ * @param {string[]} sitemapUrls URLs read from `sitemap.txt`, in file order.
+ * @param {string[]} pageUrls Self-canonicals of the indexable pages.
+ * @returns {string[]} Human-readable problems; empty when both agree.
+ */
+export function sitemapProblems(sitemapUrls, pageUrls) {
+  const listed = new Set(sitemapUrls);
+  const wanted = new Set(pageUrls);
+  const problems = [];
+
+  for (const url of pageUrls) {
+    if (!listed.has(url)) problems.push(`sitemap.txt is missing the canonical ${url}`);
+  }
+  for (const url of sitemapUrls) {
+    if (!wanted.has(url)) problems.push(`sitemap.txt lists ${url}, which is not an indexable page`);
+  }
+
+  return problems;
+}
+
+/** Recursively lists every `.html` file under `dir`, relative to it. */
 export function listHtmlFiles(dir) {
   const files = [];
   const walk = (current, prefix = '') => {
     for (const entry of fs.readdirSync(current, {withFileTypes: true})) {
       const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
-      const full = path.join(current, entry.name);
       if (entry.isDirectory()) {
-        if (prefix === '' && NON_DOCUMENT_DIRS.has(entry.name)) continue;
-        walk(full, relative);
+        walk(path.join(current, entry.name), relative);
       } else if (entry.isFile() && entry.name.endsWith('.html')) {
         files.push(relative);
       }
@@ -159,33 +273,66 @@ export function checkBuild(outDir = path.join(websiteDir, 'build'), config = {})
   );
 
   const failures = [];
+  const pageUrls = [];
   for (const relativePath of pages) {
     const html = fs.readFileSync(path.join(outDir, relativePath), 'utf8');
-    const problems = canonicalProblems(html, config);
+    const problems = pageProblems(relativePath, html, config);
     if (problems.length) failures.push({page: relativePath, problems});
+    if (isIndexablePage(relativePath)) pageUrls.push(pageUrlFor(relativePath, config));
   }
 
-  return {pages, failures};
+  return {pages, failures, pageUrls};
+}
+
+/**
+ * Reads the deployed `sitemap.txt` and compares it with the build's canonicals.
+ * Returns the raw lines and the problems found; an empty file is an error.
+ */
+export function checkSitemap(outDir, pageUrls) {
+  const sitemapPath = path.join(outDir, 'sitemap.txt');
+  assert.ok(
+    fs.existsSync(sitemapPath),
+    `build/sitemap.txt is missing — run \`node scripts/generate-sitemap-txt.mjs\` after the build`,
+  );
+
+  const urls = fs.readFileSync(sitemapPath, 'utf8').split('\n').map((line) => line.trim()).filter(Boolean);
+  assert.ok(urls.length > 0, 'build/sitemap.txt is empty');
+  assert.equal(new Set(urls).size, urls.length, 'build/sitemap.txt contains duplicate URLs');
+
+  return {urls, problems: sitemapProblems(urls, pageUrls)};
 }
 
 // Only act when run as a script; the tests import the helpers above.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const {pages, failures} = checkBuild();
+  const outDir = path.join(websiteDir, 'build');
+  const {pages, failures, pageUrls} = checkBuild(outDir);
+  const sitemap = checkSitemap(outDir, pageUrls);
 
-  if (failures.length) {
+  if (failures.length || sitemap.problems.length) {
     for (const {page, problems} of failures.slice(0, 20)) {
       console.error(`[canonical] ${page}`);
       for (const problem of problems) console.error(`  - ${problem}`);
     }
-    if (failures.length > 20) console.error(`[canonical] … and ${failures.length - 20} more pages`);
-    console.error(
-      `[canonical] ${failures.length}/${pages.length} pages advertise a canonical that is not `
-      + `${new URL(baseUrl, siteUrl).href}. Fix url/baseUrl in website/site-config.mjs.`,
-    );
+    for (const problem of sitemap.problems.slice(0, 20)) console.error(`[canonical] ${problem}`);
+
+    if (failures.length) {
+      console.error(
+        `[canonical] ${failures.length}/${pages.length} pages do not declare themselves as `
+        + `${new URL(baseUrl, siteUrl).href}… Fix url/baseUrl in website/site-config.mjs `
+        + 'and keep the 404 shell plus the staged game noindexed.',
+      );
+    }
+    if (sitemap.problems.length) {
+      console.error(
+        `[canonical] sitemap.txt and the page canonicals disagree (${sitemap.problems.length} problem(s)).`,
+      );
+    }
     process.exitCode = 1;
   } else {
     console.log(
-      `[canonical] ${pages.length} pages declare ${new URL(baseUrl, siteUrl).href} as their canonical base.`,
+      `[canonical] ${pageUrls.length} indexable pages canonicalise to themselves; `
+      + `sitemap.txt lists exactly those ${sitemap.urls.length} URLs · `
+      + `${pages.length - pageUrls.length} page(s) intentionally noindexed.`,
     );
   }
 }
