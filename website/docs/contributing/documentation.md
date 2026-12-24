@@ -200,9 +200,10 @@ when its canonical sits on the right domain:
 - Every indexable page must canonicalise to **its own** URL, agree with `og:url` and carry
   no `noindex`. A canonical that renames another page on the same host is still reported as
   *"Alternate page with proper canonical tag"*.
-- `404.html` and the staged `/browser-game/` game must be `noindex, follow` instead: GitHub
-  Pages serves the 404 shell for every unknown path, and the game is a canvas with no text
-  that `/play` already describes.
+- `404.html` and the staged `/browser-game/` game must be `noindex, follow` **and**
+  canonicalise to their own served URLs instead: GitHub Pages serves the 404 shell for
+  every unknown path, and the game is a canvas with no text that `/play` already
+  describes. A noindexed file with no canonical is how a stale host reappears.
 - `sitemap.txt` must list exactly the indexable pages' canonicals — no more, no fewer.
 
 The host root is outside this repository. `https://pato.is-a.dev/robots.txt` and
