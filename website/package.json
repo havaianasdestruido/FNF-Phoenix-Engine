@@ -41,18 +41,25 @@
   },
   "overrides": {
     "body-parser": "1.20.9",
-    "dompurify": "3.4.17",
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "dompurify": "3.5.2",
+    "domutils": "4.1.2",
     "fast-uri": "3.1.9",
     "follow-redirects": "1.16.2",
+    "hast-util-raw": "9.2.2",
     "joi": "17.13.9",
     "katex": "0.18.10",
     "launch-editor": "2.14.2",
-    "minimatch": "11.0.4",
-    "postcss-selector-parser": "6.1.5",
+    "minimatch": "11.0.22",
+    "parse5": "8.1.1",
+    "parse5-htmlparser2-tree-adapter": "8.0.2",
+    "postcss-selector-parser": "7.2.1",
     "qs": "6.16.2",
     "serialize-javascript": "7.1.4",
     "tinypool": "2.2.0",
-    "uuid": "11.1.1"
+    "uuid": "11.1.1",
+    "websocket-driver": "0.8.3"
   },
   "browserslist": {
     "production": [
