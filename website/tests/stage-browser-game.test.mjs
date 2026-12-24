@@ -8,7 +8,8 @@ import {test} from 'node:test';
 
 const script = fileURLToPath(new URL('../scripts/stage-browser-game.mjs', import.meta.url));
 
-const {NOINDEX_TAG, withNoIndex} = await import('../scripts/stage-browser-game.mjs');
+const {CANONICAL_TAG, NOINDEX_TAG, withCanonical, withNoIndex, withSeoTags} =
+  await import('../scripts/stage-browser-game.mjs');
 
 const limeIndex = `<!DOCTYPE html>
 <html lang="en">
@@ -31,6 +32,11 @@ function fixture(t) {
   mkdirSync(scriptDir, {recursive: true});
   mkdirSync(destination, {recursive: true});
   cpSync(script, path.join(scriptDir, 'stage-browser-game.mjs'));
+  // The staging script derives the canonical from the shared site config.
+  cpSync(
+    fileURLToPath(new URL('../site-config.mjs', import.meta.url)),
+    path.join(root, 'website', 'site-config.mjs'),
+  );
   writeFileSync(path.join(destination, 'index.html'), 'existing placeholder');
   const run = () => spawnSync(process.execPath, [path.join(scriptDir, 'stage-browser-game.mjs')], {encoding: 'utf8'});
   return {source, destination, run};
@@ -79,14 +85,45 @@ test('injects the noindex directive into the staged game', () => {
   assert.equal(again.html, html, 'an existing directive is not duplicated');
 });
 
+test('injects the served-domain self-canonical into the staged game', () => {
+  const {html, injected, alreadyPresent} = withCanonical(limeIndex);
+  assert.equal(injected, true);
+  assert.equal(alreadyPresent, false);
+  assert.ok(html.includes(CANONICAL_TAG));
+  assert.ok(CANONICAL_TAG.endsWith('href="https://pato.is-a.dev/FNF-Phoenix-Engine/browser-game/">'));
+  assert.ok(html.indexOf(CANONICAL_TAG) < html.indexOf('</head>'), 'the tag belongs in <head>');
+  assert.match(html, /<script src="Phoenix\.js"><\/script>/, 'the rest of the document is untouched');
+
+  const again = withCanonical(html);
+  assert.equal(again.injected, false);
+  assert.equal(again.alreadyPresent, true);
+  assert.equal(again.html, html, 'an existing canonical is not duplicated');
+});
+
+test('staging adds both SEO tags in one pass', () => {
+  const {html, noindex, canonical} = withSeoTags(limeIndex);
+  assert.equal(noindex.injected, true);
+  assert.equal(canonical.injected, true);
+  assert.ok(html.includes(NOINDEX_TAG));
+  assert.ok(html.includes(CANONICAL_TAG));
+  assert.ok(html.indexOf(NOINDEX_TAG) < html.indexOf('</head>'));
+  assert.ok(html.indexOf(CANONICAL_TAG) < html.indexOf('</head>'));
+  assert.match(html, /<script src="Phoenix\.js"><\/script>/, 'the rest of the document is untouched');
+});
+
 test('a document without a <head> is left alone for the build check to reject', () => {
   const {html, injected, alreadyPresent} = withNoIndex('<div id="game"></div>');
   assert.equal(html, '<div id="game"></div>');
   assert.equal(injected, false);
   assert.equal(alreadyPresent, false);
+
+  const canonical = withCanonical('<div id="game"></div>');
+  assert.equal(canonical.html, '<div id="game"></div>');
+  assert.equal(canonical.injected, false);
+  assert.equal(canonical.alreadyPresent, false);
 });
 
-test('staging marks the copied index.html noindex in place', (t) => {
+test('staging marks the copied index.html noindex and canonical in place', (t) => {
   const {source, destination, run} = fixture(t);
   mkdirSync(source, {recursive: true});
   writeFileSync(path.join(source, 'index.html'), limeIndex);
@@ -97,6 +134,7 @@ test('staging marks the copied index.html noindex in place', (t) => {
   assert.equal(result.status, 0, result.stderr);
   const staged = readFileSync(path.join(destination, 'index.html'), 'utf8');
   assert.ok(staged.includes(NOINDEX_TAG));
+  assert.ok(staged.includes(CANONICAL_TAG));
   assert.match(staged, /<script src="Phoenix\.js"><\/script>/);
   assert.equal(readFileSync(path.join(source, 'index.html'), 'utf8'), limeIndex, 'the Lime output is untouched');
 });

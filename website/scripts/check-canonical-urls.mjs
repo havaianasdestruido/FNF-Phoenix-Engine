@@ -20,7 +20,9 @@
  * from the sitemap is a page Google is asked to index but never told about).
  *
  * Pages that must never be indexed — the 404 shell and the staged HTML5 game —
- * have to carry `noindex` instead, and must stay out of the sitemap.
+ * have to carry `noindex` instead, and must stay out of the sitemap. They still
+ * declare their own canonical on the served domain: a shipped HTML file with no
+ * canonical is how a stale host sneaks back in the moment that file is linked.
  *
  * Runs after `npm run build` and after `generate-sitemap-txt.mjs`; the Pages
  * workflow builds with `npm run build`, so a mismatch breaks CI instead of
@@ -112,7 +114,9 @@ export function isIndexablePage(relativePath) {
  * The URL a page must declare as its own canonical, given the deployment.
  *
  * Docusaurus runs with `trailingSlash: false`, so `docs/intro.html` is served at
- * `/docs/intro` and the homepage at `/FNF-Phoenix-Engine/`.
+ * `/docs/intro` and the homepage at `/FNF-Phoenix-Engine/`. A *directory* index
+ * (`browser-game/index.html`) is different: GitHub Pages serves it at the
+ * slashed URL (`/browser-game/`), and the unslashed form only redirects there.
  *
  * @param {string} relativePath Path relative to the build directory, `/`-separated.
  * @param {{siteUrl?: string, baseUrl?: string}} [config]
@@ -123,9 +127,14 @@ export function pageUrlFor(relativePath, {siteUrl: root = siteUrl, baseUrl: pref
   const normalized = relativePath.replace(/^\.?\//, '');
 
   if (normalized === 'index.html' || normalized === 'index.htm') return base.href;
+  // GitHub Pages serves the 404 shell at its file URL (`…/404.html`) as well
+  // as for every unknown path; Docusaurus canonicalises it to the file URL.
+  if (normalized === '404.html' || normalized === '404.htm') {
+    return new URL(normalized, base).href;
+  }
   if (normalized.endsWith('/index.html')) {
     const directory = normalized.slice(0, -'index.html'.length);
-    return new URL(directory, base).href.replace(/\/$/, '');
+    return new URL(directory, base).href;
   }
   if (normalized.endsWith('.html')) {
     return new URL(normalized.slice(0, -'.html'.length), base).href;
@@ -138,9 +147,16 @@ export function pageUrlFor(relativePath, {siteUrl: root = siteUrl, baseUrl: pref
  *
  * @param {string} html Page HTML.
  * @param {{siteUrl?: string, baseUrl?: string}} [config]
+ * @param {{allowNoindex?: boolean}} [options] `allowNoindex` skips the robots
+ *   directive rule for pages that are *supposed* to be noindexed; their
+ *   canonical still has to exist and name their own URL.
  * @returns {string[]} Human-readable problems; empty when the page is correct.
  */
-export function canonicalProblems(html, {siteUrl: root = siteUrl, baseUrl: prefix = baseUrl} = {}) {
+export function canonicalProblems(
+  html,
+  {siteUrl: root = siteUrl, baseUrl: prefix = baseUrl} = {},
+  {allowNoindex = false} = {},
+) {
   const {canonical, ogUrl, twitterUrl, robots} = readPageUrls(html);
   const problems = [];
 
@@ -174,8 +190,10 @@ export function canonicalProblems(html, {siteUrl: root = siteUrl, baseUrl: prefi
     }
   }
 
-  for (const tag of robots) {
-    if (/\bnoindex\b/i.test(tag)) problems.push(`page is marked noindex: ${tag}`);
+  if (!allowNoindex) {
+    for (const tag of robots) {
+      if (/\bnoindex\b/i.test(tag)) problems.push(`page is marked noindex: ${tag}`);
+    }
   }
 
   return problems;
@@ -196,9 +214,24 @@ export function pageProblems(relativePath, html, config = {}) {
   const noIndexed = robots.some((tag) => /\bnoindex\b/i.test(tag));
 
   if (!isIndexablePage(relativePath)) {
-    return noIndexed
-      ? []
-      : ['page must be marked noindex so Google never treats it as content'];
+    const problems = [];
+    if (!noIndexed) {
+      problems.push('page must be marked noindex so Google never treats it as content');
+    }
+    // The canonical rules still apply: a noindexed page that names another
+    // host, or ships without a canonical, is exactly how `github.io` crept
+    // back into files this check used to skip entirely.
+    problems.push(...canonicalProblems(html, config, {allowNoindex: true}));
+    if (canonical) {
+      const expected = pageUrlFor(relativePath, config);
+      if (canonical !== expected) {
+        problems.push(
+          `canonical (${canonical}) is not the page's own URL (${expected}); `
+          + 'Google files such a page as "Alternate page with proper canonical tag" instead of indexing it',
+        );
+      }
+    }
+    return problems;
   }
 
   const problems = canonicalProblems(html, config);
@@ -319,7 +352,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error(
         `[canonical] ${failures.length}/${pages.length} pages do not declare themselves as `
         + `${new URL(baseUrl, siteUrl).href}… Fix url/baseUrl in website/site-config.mjs `
-        + 'and keep the 404 shell plus the staged game noindexed.',
+        + 'and keep the 404 shell plus the staged game noindexed and self-canonical.',
       );
     }
     if (sitemap.problems.length) {

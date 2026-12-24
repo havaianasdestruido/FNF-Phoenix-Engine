@@ -103,13 +103,24 @@ test('maps built files to the URLs GitHub Pages serves them from', () => {
     pageUrlFor('docs/reference/backend/Paths.html'),
     'https://pato.is-a.dev/FNF-Phoenix-Engine/docs/reference/backend/Paths',
   );
+  // A directory index is served at the slashed URL; the unslashed form only
+  // redirects there, and a canonical that names the redirect is itself a
+  // "Page with redirect" report.
+  assert.equal(
+    pageUrlFor('browser-game/index.html'),
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/browser-game/',
+  );
+  assert.equal(
+    pageUrlFor('404.html'),
+    'https://pato.is-a.dev/FNF-Phoenix-Engine/404.html',
+  );
   assert.equal(
     pageUrlFor('index.html', {siteUrl: 'https://example.com', baseUrl: '/docs/'}),
     'https://example.com/docs/',
   );
 });
 
-test('the 404 shell and the staged game must be noindexed, not canonicalised', () => {
+test('the 404 shell and the staged game must be noindexed and self-canonical', () => {
   assert.equal(isIndexablePage('404.html'), false);
   assert.equal(isIndexablePage('browser-game/index.html'), false);
   assert.equal(isIndexablePage('faq.html'), true);
@@ -119,13 +130,46 @@ test('the 404 shell and the staged game must be noindexed, not canonicalised', (
     pageProblems('404.html', page({canonical: `${homepageUrl}404.html`})).join('\n'),
     /must be marked noindex/,
   );
-  assert.deepEqual(pageProblems('404.html', page({robots: 'noindex, follow'})), []);
+  assert.deepEqual(
+    pageProblems('404.html', page({canonical: `${homepageUrl}404.html`, robots: 'noindex, follow'})),
+    [],
+  );
   assert.deepEqual(
     pageProblems(
       'browser-game/index.html',
-      '<html><head><meta name="robots" content="noindex, follow"></head><body>game</body></html>',
+      page({
+        canonical: `${homepageUrl}browser-game/`,
+        robots: 'noindex, follow',
+      }),
     ),
     [],
+  );
+
+  // A noindexed page that names another host, or ships with no canonical at
+  // all, still fails: that is how `github.io` crept back in.
+  assert.match(
+    pageProblems(
+      'browser-game/index.html',
+      page({
+        canonical: 'https://havaianasdestruido.github.io/FNF-Phoenix-Engine/browser-game/',
+        robots: 'noindex, follow',
+      }),
+    ).join('\n'),
+    /havaianasdestruido\.github\.io/,
+  );
+  assert.match(
+    pageProblems(
+      'browser-game/index.html',
+      '<html><head><meta name="robots" content="noindex, follow"></head><body>game</body></html>',
+    ).join('\n'),
+    /no <link rel="canonical">/,
+  );
+  assert.match(
+    pageProblems(
+      'browser-game/index.html',
+      page({canonical: `${homepageUrl}browser-game`, robots: 'noindex, follow'}),
+    ).join('\n'),
+    /is not the page's own URL/,
   );
 });
 
@@ -161,11 +205,14 @@ test('checkBuild walks every prerendered page and reports only the bad ones', (t
     path.join(outDir, '404.html'),
     page({canonical: `${homepageUrl}404.html`, robots: 'noindex, follow'}),
   );
-  // The staged Lime HTML5 build is an iframe target, not a docs page; it is
-  // checked for `noindex` rather than for a canonical.
+  // The staged Lime HTML5 build is an iframe target, not a docs page; it must
+  // be noindexed *and* carry the served-domain self-canonical.
   fs.writeFileSync(
     path.join(outDir, 'browser-game', 'index.html'),
-    '<html><head><meta name="robots" content="noindex, follow"></head></html>',
+    page({
+      canonical: `${homepageUrl}browser-game/`,
+      robots: 'noindex, follow',
+    }),
   );
   fs.writeFileSync(
     path.join(outDir, 'docs', 'intro.html'),

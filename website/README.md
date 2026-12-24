@@ -100,8 +100,8 @@ after the sitemap is written) fails the build unless, for every prerendered file
 | Page | Must |
 |---|---|
 | `index.html`, every docs/blog/page route | canonicalise to **its own** URL (`docs/intro.html` → `/docs/intro`, `index.html` → `/…/FNF-Phoenix-Engine/`), agree with `og:url`/`twitter:url`, and carry no `noindex` |
-| `404.html` | be `noindex, follow` — GitHub Pages serves this shell for every unknown path, and a self-canonical error page is the shape Google reports as a soft 404. Injected by the swizzled `src/theme/NotFound/index.js` |
-| `browser-game/index.html` | be `noindex, follow` — the staged Lime canvas is embedded by `/play` and has no text of its own; `scripts/stage-browser-game.mjs` injects the tag into the real build, and the local placeholder ships with it |
+| `404.html` | be `noindex, follow` **and** canonicalise to its own URL — GitHub Pages serves this shell for every unknown path, and a self-canonical error page is the shape Google reports as a soft 404. `noindex` is injected by the swizzled `src/theme/NotFound/index.js` |
+| `browser-game/index.html` | be `noindex, follow` **and** canonicalise to `…/browser-game/` (the slashed URL GitHub Pages serves the directory index from) — the staged Lime canvas is embedded by `/play` and has no text of its own; `scripts/stage-browser-game.mjs` injects both tags into the real build, and the local placeholder ships with them |
 
 `tests/canonical-urls.test.mjs` covers each rule, including a page whose
 canonical is on the right host but names a different page.
